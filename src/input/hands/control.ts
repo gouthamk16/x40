@@ -1,4 +1,4 @@
-import { viewer } from "../../app/actions";
+import { select, viewer } from "../../app/actions";
 import * as state from "../../app/state";
 import { ModelPointer } from "../model-pointer";
 import type { RawHand } from "./detector";
@@ -127,12 +127,20 @@ class HandControl {
   private hover(x: number, y: number, time: number): void {
     if (performance.now() - this.mouseMoved < MOUSE_WINS) return this.dwell.reset();
     const target = this.point(x, y);
-    if (!this.dwell.update(this.choice(target, x, y), { x, y }, time)) return;
+    const { dwell } = this, chosen = dwell.update(this.choice(target, x, y), { x, y }, time);
+    if (dwell.progress > 0) this.highlight(dwell.target);
+    if (!chosen) return;
     this.chosenAt = time;
     learned("pick");
-    if (target) return press(target);
+    if (dwell.target instanceof HTMLElement) return press({ element: dwell.target });
+    if (typeof dwell.target === "string") return select(dwell.target);
     this.pointer.down(x, y, true);
     this.pointer.click(time);
+  }
+  /** Keeps what the circle is filling for lit, while a trembling finger brushes its neighbours. */
+  private highlight(target: unknown): void {
+    if (target instanceof HTMLElement) { this.unmark(target); target.setAttribute("data-pointed", ""); this.pointer.leave(); }
+    else if (typeof target === "string") { this.unmark(); state.hovered.value = target; }
   }
   /** What would be chosen here, or null for nothing. The same thing gives the same answer every time. */
   private choice(target: PageTarget | null, x: number, y: number): unknown {
