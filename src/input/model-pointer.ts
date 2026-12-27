@@ -2,31 +2,24 @@ import { addMeasure, frame, posed, select, viewer } from "../app/actions";
 import * as state from "../app/state";
 import type { Hit } from "../scene/picker";
 
-const TURN = Math.PI * 1.15;     // radians for a drag across one screen height
+/** Radians for a drag across one screen height. */
+const TURN = { mouse: Math.PI * 1.15, hands: 4.2 };
 const DOUBLE = 500;              // ms between two clicks on the same thing
-
-const LINGER = 70;               // ms a hand must stay on another part before that one lights up
 
 /** What a pointer does to the model. The mouse and the hands both use this, so they always agree. */
 export class ModelPointer {
   private hit: Hit | null = null;
-  private candidate = { link: null as string | null, since: 0 };
   private posing = false;
   private lastClick = { time: -Infinity, link: null as string | null };
 
   constructor(private kind: "mouse" | "hands") {}
 
   /** `loose` finds parts near the pointer too, for touch and hands. */
-  hover(x: number, y: number, loose: boolean, time = 0): void {
-    const link = viewer.pick(x, y, loose)?.link ?? null;
-    if (link !== this.candidate.link) this.candidate = { link, since: time };
-    if (this.kind === "mouse" || time - this.candidate.since >= LINGER) state.hovered.value = link;
-  }
+  hover(x: number, y: number, loose: boolean): void { state.hovered.value = viewer.pick(x, y, loose)?.link ?? null; }
   leave(): void { state.hovered.value = null; }
 
   down(x: number, y: number, loose: boolean): void {
     viewer.rig.stop();
-    viewer.rig.held = this.kind;
     this.hit = viewer.pick(x, y, loose);
     state.touching.value = true;
   }
@@ -42,13 +35,14 @@ export class ModelPointer {
       }
       if (this.posing) { viewer.poseTo(x, y); posed(); return; }
     }
-    if (tool === "move") viewer.rig.pan(dx, dy);
-    else viewer.rig.turn(dx / innerHeight * TURN, dy / innerHeight * TURN);
+    const { rig } = viewer, k = TURN[this.kind] / innerHeight;
+    if (this.kind === "hands") tool === "move" ? rig.slide(dx, dy) : rig.roll(dx * k, dy * k);
+    else tool === "move" ? rig.pan(dx, dy) : rig.turn(dx * k, dy * k);
   }
 
-  /** Speeds are in pixels per second. */
+  /** Lets go. With a speed, in pixels per second, the model keeps turning. */
   release(vx: number, vy: number): void {
-    if ((vx || vy) && !this.posing && state.tool.value !== "move") viewer.rig.fling(vx / innerHeight * TURN, vy / innerHeight * TURN);
+    if ((vx || vy) && !this.posing && state.tool.value !== "move") viewer.rig.fling(vx / innerHeight * TURN[this.kind], vy / innerHeight * TURN[this.kind]);
     this.cancel();
   }
   cancel(): void {

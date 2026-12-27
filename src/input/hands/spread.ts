@@ -31,9 +31,9 @@ export class Spread {
   /** `amount` is how far the model is exploded now, 0 to 1. */
   update(hands: Hand[], time: number, aspect: number, amount: number): SpreadEvent[] {
     const [a, b] = hands;
-    if (!a || !b || !a.open || !b.open) return this.finish(time);
-    const [left, right] = a.centre.x < b.centre.x ? [a, b] : [b, a];
-    const now: Sample = { time, gap: 0, left: [left.centre.x * aspect, left.centre.y], right: [right.centre.x * aspect, right.centre.y] };
+    if (!a || !b || a.pose !== "open" || b.pose !== "open") return this.finish(time);
+    const [left, right] = a.palm.x < b.palm.x ? [a, b] : [b, a];
+    const now: Sample = { time, gap: 0, left: [left.palm.x * aspect, left.palm.y], right: [right.palm.x * aspect, right.palm.y] };
     now.gap = Math.hypot(now.right[0] - now.left[0], now.right[1] - now.left[1]);
     const last = this.trail.at(-1);
     this.trail.push(now);

@@ -49,7 +49,6 @@ export const guideNow = signal<GuideStep | null>(null);
 export const guideDone = signal<ReadonlySet<GuideStep>>(new Set());
 export const showCamera = signal(stored("camera", "1") === "1");
 /** How far the model moves for a movement of the hand. Pointing is not affected. */
-export const handSpeed = signal(Number(stored("hand-speed", "1")) || 1);
 
 export const handsOn = computed(() => hands.value.kind === "on");
 export const severalParts = computed(() => (model.value?.links.filter(l => l.visuals.length).length ?? 0) > 1);

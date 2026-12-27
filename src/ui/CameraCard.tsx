@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "preact/hooks";
 import * as state from "../app/state";
-import { handControl, shown } from "../input/hands/control";
+import { shown } from "../input/hands/control";
 import { showGuide } from "../input/hands/guide";
 import { FINGERS, PALM } from "./hand-shapes";
 import { Icon } from "./icons";
@@ -19,7 +19,6 @@ export function CameraCard() {
     <div class="camera chrome" data-surface>
       <div class="picture" ref={slot}><canvas id="tracked" width="320" height="240" /></div>
       {hint && <p role="status">{hint}</p>}
-      <label title="How far the model turns and moves with your hand. Pointing stays the same"><span>Speed</span><input id="hand-speed" data-hand type="range" min="0.5" max="2" step="any" value={state.handSpeed.value} style={{ "--part": (state.handSpeed.value - 0.5) / 1.5 }} onInput={e => handControl.setSpeed(Number(e.currentTarget.value))} /></label>
       <div class="actions"><button type="button" data-hand aria-pressed={state.guide.value} onClick={() => showGuide(!state.guide.value)}>Guide</button><button type="button" data-hand onClick={() => setCamera(false)}>Hide camera</button></div>
     </div>
   );

@@ -63,8 +63,9 @@ function start(canvas: HTMLCanvasElement): () => void {
     if (!running) return;
     const dt = Math.min(0.05, Math.max(0, (now - before) / 1000));
     before = now;
+    handControl.frame(now);
     viewer.advance(dt);
-    drawHands(dt);
+    drawHands();
     drawTracked();
     requestAnimationFrame(tick);
   };

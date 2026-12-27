@@ -12,8 +12,6 @@
 .camera .picture { position: relative; overflow: hidden; border-radius: 6px; aspect-ratio: 4 / 3; background: #000; transform: scaleX(-1); }
 .camera video, .camera canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .camera p { padding: 0 4px; line-height: 1.35; }
-.camera label { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
-.camera label span { flex: none; }
 .camera .actions button { flex: 1; min-height: 34px; padding: 0 6px; font-size: 14px; }
 
 /* What each hand movement does. See-through, so the model stays in view behind it. */
@@ -44,6 +42,6 @@
 [data-hands=true] .camera { font-size: 14px; }
 [data-hands=true] :is(.camera, .guide) button { min-height: 40px; }
 @media (max-width: 1240px) { [data-hands=true] .dock span:not(.explode span) { display: none; } }
-@media (max-width: 1000px) { .camera { width: 150px; } .camera label, .camera .actions { display: none; } }
+@media (max-width: 1000px) { .camera { width: 150px; } .camera .actions { display: none; } }
 @media (max-width: 1000px), (max-height: 640px) { .guide { width: 216px; } .guide b + span { display: none; } .guide li { min-height: 42px; } }
 @media (max-width: 700px) { .guide { display: none; } }

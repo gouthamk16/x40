@@ -30,7 +30,7 @@ Nothing is uploaded. Your models and the camera picture stay on your computer, a
 | Pinch with both hands and pull apart | Zooms in. Push together to zoom out |
 | Fling two open hands apart | Explodes the model. Bring them together to rebuild it. Move slowly to stop anywhere between |
 
-The same list stays on screen while you use your hands, and lights up what you are doing. Your hands are drawn over the model, with a ring on the exact spot you point at. The speed slider under the camera picture sets how far the model turns and moves.
+The same list stays on screen while you use your hands, and lights up what you are doing. Your hands are drawn over the model, with a ring on the exact spot you point at. There is nothing to adjust.
 
 ## With a mouse
 

@@ -40,7 +40,6 @@ export function attachMouse(canvas: HTMLElement): void {
   canvas.addEventListener("contextmenu", e => e.preventDefault());
   canvas.addEventListener("wheel", e => {
     e.preventDefault();
-    viewer.rig.held = "mouse";
     const step = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
     // Trackpad pinches arrive as wheel events with ctrl held, in much smaller steps.
     viewer.rig.zoom(Math.exp(-Math.max(-120, Math.min(120, step)) * (e.ctrlKey ? 0.01 : 0.0016)), e.clientX, e.clientY);

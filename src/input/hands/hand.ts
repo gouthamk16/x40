@@ -1,153 +1,126 @@
 import type { Point, RawHand } from "./detector";
-import { leash, OneEuro } from "./filter";
-import { fromCamera, toScreen } from "./reach";
+
+// This file and gestures.ts are the first version of the hand control, kept as it was: every later attempt
+// to improve on these numbers felt worse to a real person. Change them only with a live test.
+//
+// Thresholds were measured on real photos: fists curl the index finger to 0.63-0.81 of its base distance,
+// while pinches stay at 0.90 or more. Pinches bring thumb and index to 0.37 palms or closer in the
+// picture, while other poses stay at 0.57 or more.
+const PINCH_ON = 0.44, PINCH_OFF = 0.62;
+const POSE_SETTLE = 45;      // ms a new pose must last before it counts
+const APART = 0.8;           // palms between thumb and index while the fingers are clearly open
+const TRAIL = 500;           // ms of fingertip positions remembered
+const TIPS = [8, 12, 16, 20];
 
 export interface Spot { x: number; y: number }
-export type HandPose = "point" | "pinch" | "fist";
+export type HandPose = "point" | "open" | "pinch" | "fist";
 export interface HandShape {
-  /** Thumb tip to index tip, in palm sizes. Half as seen, half in space: seen alone, a thumb behind a
-   *  finger looks like a pinch, and depth alone is noisy. */
-  gap: number;
+  /** Thumb tip to index tip in the picture, in palm sizes. */
+  pinch: number;
+  /** The same in space, to reject fingers that only overlap in the picture. */
+  depthPinch: number;
   /** How far each finger is stretched, index first. Under 1 is curled. */
   reach: number[];
 }
 
-// Measured on photos of real hands. Fingertips that touch measure 0.20 to 0.24 and a small gap 0.35. A
-// relaxed hand measures 0.37 to 0.55 and an open one 0.7 or more. Fists curl the index finger to 0.63-0.81
-// of its base distance, while pinches stay at 0.90 or more.
-export const PINCH_ON = 0.29;
-const STRICT = 0.25;           // for hands that rest with thumb and finger close together
-const REST_SHARE = 0.68;       // a pinch must close this far from how the hand rests
-const LET_GO = 0.12;           // opening this much from the tightest point ends a pinch, however small it is
-const OFF_LEAST = 0.33, OFF_MOST = 0.42;
-const ARMED = 0.34;            // a hand must have been seen this open before it can pinch
-const REST_EASE = 0.8;         // per second: how fast the resting distance is learned
-const CLOSING = 0.62;          // palms between the fingers where a pinch may be starting
-const SNAP = 1.1;              // palms per second at which the fingers count as closing
-const RETURN = 9;              // per second: how fast the pointer goes back to the fingertip after a pinch
-const TIP_SLACK = 0.0025, PALM_SLACK = 0.0015;   // picture heights of trembling that do not move anything
-const PALM_EASE = 4;           // per second: the drawn hand must not pulse with the measured size
-const OPEN_REACH = 1.1;        // relaxed open hands stretch every finger to 1.15 or more
-const POSE_SETTLE = 40;        // ms a pose must last before it counts
-
 const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-const palmOf = (p: Point[]) => (gap(p[0]!, p[5]!) + gap(p[0]!, p[17]!) + gap(p[5]!, p[17]!)) / 3;
-const mix = (a: Spot, b: Spot, k: number): Spot => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
-export const middle = (a: Spot, b: Spot): Spot => mix(a, b, 0.5);
-const middleOf = (all: Spot[]): Spot => ({ x: all.reduce((n, p) => n + p.x, 0) / all.length, y: all.reduce((n, p) => n + p.y, 0) / all.length });
+const palmSize = (p: Point[]) => (gap(p[0]!, p[5]!) + gap(p[0]!, p[17]!) + gap(p[5]!, p[17]!)) / 3;
+export const middle = (a: Spot, b: Spot): Spot => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
-export function measure({ landmarks, world }: RawHand, cameraAspect: number): HandShape & { palm: number } {
-  const flat = landmarks.map(p => ({ x: p.x * cameraAspect, y: p.y, z: 0 })), palm = palmOf(flat);
+/** The camera sees a wider area than is comfortable to reach, so its middle covers the screen. The area
+ *  never moves or changes size, so the same place in the air is always the same place on the screen. */
+const WIDE = 0.72, TALL = 0.68;
+export const toScreen = (p: Spot): Spot => ({ x: (1 - p.x - 0.14) / WIDE, y: (p.y - 0.12) / TALL });
+
+/** Smooths a jittery value while it is still, and follows it closely when it moves fast (1€ filter). */
+class OneEuro {
+  private value: number | null = null;
+  private speed = 0;
+  next(raw: number, dt: number): number {
+    if (this.value === null) return (this.value = raw);
+    const mix = (hz: number) => 1 / (1 + 1 / (2 * Math.PI * hz * dt));
+    this.speed += mix(1.5) * ((raw - this.value) / dt - this.speed);
+    return (this.value += mix(1.4 + 9 * Math.abs(this.speed)) * (raw - this.value));
+  }
+}
+
+/** Shape of a hand: how closed the pinch is, and how far each finger is stretched out. */
+export function measure({ landmarks, world }: RawHand, cameraAspect: number): HandShape {
+  const flat = landmarks.map(p => ({ x: p.x * cameraAspect, y: p.y, z: 0 }));
   return {
-    palm,
-    gap: (gap(flat[4]!, flat[8]!) / palm + gap(world[4]!, world[8]!) / palmOf(world)) / 2,
-    reach: [8, 12, 16, 20].map(tip => gap(world[tip]!, world[0]!) / gap(world[tip - 2]!, world[0]!)),
+    pinch: gap(flat[4]!, flat[8]!) / palmSize(flat),
+    depthPinch: gap(world[4]!, world[8]!) / palmSize(world),
+    reach: TIPS.map(t => gap(world[t]!, world[0]!) / gap(world[t - 2]!, world[0]!)),
   };
 }
 
-/** `limit` is the distance between the fingertips below which they count as pinched. */
-export function poseOf(shape: HandShape, before: HandPose, limit = PINCH_ON): HandPose {
+export function poseOf(shape: HandShape, before: HandPose): HandPose {
   const [index = 1, ...rest] = shape.reach;
-  if (Math.max(...rest) < 1 && index < (before === "fist" ? 0.95 : before === "pinch" ? 0.75 : 0.86)) return "fist";
-  return shape.gap < limit ? "pinch" : "point";
-}
-
-/** Learns how one hand rests, so that relaxed fingers are not taken for a pinch, and a pinch ends as soon
- *  as the fingers part. */
-class PinchLimit {
-  private rest = 0.6;
-  private tightest = 1;
-  private armed = false;
-  next(gap: number, pinched: boolean, dt: number): number {
-    if (pinched) {
-      this.tightest = Math.min(this.tightest, gap);
-      return Math.min(OFF_MOST, Math.max(OFF_LEAST, this.tightest + LET_GO));
-    }
-    this.tightest = 1;
-    this.armed ||= gap > ARMED;
-    // Only fingers that are apart say how the hand rests. Ones about to pinch do not.
-    if (gap > ARMED) this.rest += (Math.min(gap, 0.6) - this.rest) * (1 - Math.exp(-REST_EASE * dt));
-    return this.armed ? Math.min(PINCH_ON, Math.max(STRICT, this.rest * REST_SHARE)) : 0;
-  }
+  const curled = Math.max(...rest) < 1;
+  if (curled && index < (before === "fist" ? 0.95 : before === "pinch" ? 0.75 : 0.86)) return "fist";
+  const held = before === "pinch";
+  if (shape.pinch < (held ? PINCH_OFF : PINCH_ON) && shape.depthPinch < (held ? 1.1 : 0.9)) return "pinch";
+  return Math.min(...shape.reach) > 1.15 && shape.pinch > 0.6 ? "open" : "point";
 }
 
 /** One hand followed from frame to frame. Places are in fractions of the screen. */
 export class Hand {
   pose: HandPose = "point";
-  /** Set once a pinch has done its job, so the hand must open before it can grab again. */
+  /** The pose that is about to begin. While it is set the hand shifts by itself. */
+  next: HandPose | null = null;
+  /** Set once a two-handed grip has used this hand, so it must change pose before it can grip again. */
   spent = false;
   seen: number;
-  shape!: HandShape & { palm: number };
-  /** What this hand points at: the tip of the index finger, held steady while the fingers close. */
-  aim!: Spot;
-  /** Middle of the palm. Steady while the fingers open and close, so drags are measured here. */
-  centre!: Spot;
-  /** The hand as drawn on screen: 21 points around `aim`, in palm sizes. */
-  outline: Spot[] = [];
+  points: Spot[] = [];
   /** The points as seen by the camera, for drawing over its picture. */
   camera: Spot[] = [];
-  speed = 0;
-  private filters = Array.from({ length: 21 }, () => [new OneEuro(), new OneEuro()] as const);
-  private calmTip: Spot | null = null;
-  private calmPalm: Spot | null = null;
-  private palm = 0;
-  private closingSpeed = 0;
-  private readonly limit = new PinchLimit();
-  /** True from the start of a pinch until the pointer is back on the fingertip. */
-  private away = false;
-  private next: { pose: HandPose; since: number } | null = null;
+  shape!: HandShape;
+  tip!: Spot;
+  grip!: Spot;
+  palm!: Spot;
+  private nextSince: number;
+  private turned = 0;
+  private trail: (Spot & { t: number; pinch: number })[] = [];
+  private readonly filters = Array.from({ length: 21 }, () => [new OneEuro(), new OneEuro()] as const);
 
-  constructor(readonly id: number, time: number) { this.seen = time; }
+  constructor(readonly id: number, t: number) { this.seen = this.nextSince = t; }
 
   /** 0 with open fingers, 1 when pinched. */
-  get closing(): number {
-    return this.pose === "pinch" ? 1 : Math.min(1, Math.max(0, (CLOSING - this.shape.gap) / (CLOSING - PINCH_ON)));
-  }
-  /** Fingers stretched and nothing gripped. */
-  get open(): boolean { return this.pose === "point" && Math.min(...this.shape.reach) > OPEN_REACH; }
-  /** True while the fingers are changing shape, when the hand shifts by itself. */
-  get changing(): boolean { return this.next !== null; }
+  get closing(): number { return this.pose === "pinch" ? 1 : Math.min(1, Math.max(0, (1.44 - this.shape.pinch))); }
 
-  follow(raw: RawHand, shape: HandShape & { palm: number }, time: number, cameraAspect: number): void {
-    const first = !this.aim, dt = Math.min(0.1, Math.max(0.005, (time - this.seen) / 1000));
-    this.seen = time;
-    this.closingSpeed += 0.6 * ((first ? 0 : (this.shape.gap - shape.gap) / dt) - this.closingSpeed);
-    this.shape = shape;
+  follow(raw: RawHand, t: number, cameraAspect: number): void {
+    const dt = Math.min(0.1, Math.max(0.005, (t - this.seen) / 1000));
+    this.seen = t;
     this.camera = raw.landmarks;
-    const points = raw.landmarks.map((p, i) => {
-      const at = fromCamera(p, cameraAspect), [x, y] = this.filters[i]!;
-      return { x: x.next(at.x, dt), y: y.next(at.y, dt) };
+    this.points = raw.landmarks.map((p, i) => {
+      const s = toScreen(p), [x, y] = this.filters[i]!;
+      return { x: x.next(s.x, dt), y: y.next(s.y, dt) };
     });
-    const palm = middleOf([0, 5, 9, 13, 17].map(i => points[i]!));
-    this.calmTip = leash(this.calmTip ?? points[8]!, points[8]!, TIP_SLACK);
-    this.calmPalm = leash(this.calmPalm ?? palm, palm, PALM_SLACK);
-    const centre = toScreen(this.calmPalm, cameraAspect), was = this.centre ?? centre;
-    this.centre = centre;
-    this.speed += 0.4 * (Math.hypot(centre.x - was.x, centre.y - was.y) / dt - this.speed);
-    this.steer(toScreen(this.calmTip, cameraAspect), { x: centre.x - was.x, y: centre.y - was.y }, dt);
-    this.palm = first ? shape.palm : this.palm + (shape.palm - this.palm) * (1 - Math.exp(-PALM_EASE * dt));
-    const pinching = middle(points[4]!, points[8]!), held = mix(points[8]!, pinching, this.closing);
-    this.outline = points.map(p => ({ x: (p.x - held.x) / this.palm, y: (p.y - held.y) / this.palm }));
-    this.settle(poseOf(shape, this.pose, this.limit.next(shape.gap, this.pose === "pinch", dt)), time);
+    this.shape = measure(raw, cameraAspect);
+    this.tip = this.points[8]!;
+    this.grip = middle(this.points[4]!, this.points[8]!);
+    this.palm = middle(middle(this.points[0]!, this.points[5]!), this.points[17]!);
+    this.trail.push({ t, pinch: this.shape.pinch, ...this.tip });
+    while (this.trail.length > 4 && t - this.trail[0]!.t > TRAIL) this.trail.shift();
+    this.settle(poseOf(this.shape, this.pose), t);
   }
 
-  /** Pinching pulls the fingertip away from what it points at. So while the fingers close, and as long as
-   *  they are shut, the pointer moves with the palm. When they open it glides back to the fingertip. */
-  private steer(tip: Spot, moved: Spot, dt: number): void {
-    if (!this.aim) { this.aim = tip; return; }
-    const riding = this.pose === "pinch" || (this.closingSpeed > SNAP && this.shape.gap < CLOSING);
-    const carried = { x: this.aim.x + moved.x, y: this.aim.y + moved.y };
-    const off = Math.hypot(tip.x - carried.x, tip.y - carried.y) > 0.002 && this.away;
-    this.away = riding || off;
-    this.aim = riding ? carried : off ? mix(carried, tip, 1 - Math.exp(-RETURN * dt)) : tip;
-  }
-
-  private settle(pose: HandPose, time: number): void {
+  private settle(pose: HandPose, t: number): void {
     if (pose === this.pose) { this.next = null; return; }
-    if (this.next?.pose !== pose) { this.next = { pose, since: time }; return; }
-    if (time - this.next.since < POSE_SETTLE) return;
-    this.pose = pose;
-    this.next = null;
-    this.spent = false;
+    if (pose !== this.next) { this.next = pose; this.nextSince = t; return; }
+    if (t - this.nextSince < POSE_SETTLE) return;
+    this.pose = pose; this.next = null; this.spent = false; this.turned = this.nextSince;
+  }
+
+  /** Closing the fingers moves the fingertip, so aim at where it was just before they began to close. */
+  aim(): Spot {
+    const before = this.trail.filter(p => p.t < this.turned);
+    return before.findLast(p => p.pinch > APART) ?? before.findLast(p => p.t <= this.turned - 100) ?? this.trail[0]!;
+  }
+
+  /** The hand's 21 points around its fingertip, in palm sizes and without the stretch of the screen. */
+  outline(cameraAspect: number): Spot[] {
+    const flat = this.points.map(p => ({ x: (p.x - this.tip.x) * WIDE * cameraAspect, y: (p.y - this.tip.y) * TALL, z: 0 })), palm = palmSize(flat);
+    return flat.map(p => ({ x: p.x / palm, y: p.y / palm }));
   }
 }

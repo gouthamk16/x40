@@ -12,7 +12,7 @@ Done means:
 1. URDF, xacro, SRDF, SDF and MuJoCo files load, along with their meshes, plus plain mesh files. Checked on real robots, not only our own drone sample.
 2. Turn, zoom, move, select, explode and pose all work by hand and by mouse.
 3. With nothing selected, the interface covers less than a tenth of a laptop screen.
-4. Hand detection never blocks drawing.
+4. Hands feel as direct as the first experiment did, judged by a person and not by numbers.
 
 ## What the research says, and what we do about it
 
@@ -22,10 +22,10 @@ Done means:
 | Shapr3D builds its interface around the current action, keeps a few fixed anchors, and enlarged labels and icon weight. | [Shapr3D](https://shapr3d.com/blog/behind-the-shapr3d-user-interface-refresh) | Three anchors: file (top left), hands (top right), dock (bottom). Details appear only when a part is selected. |
 | Prefer standard gestures, avoid custom ones, never require a specific hand, show feedback that predicts the result, and always offer another way. Tap selects, pinch-drag moves, two hands pinched zoom. | [Apple gesture guidelines](https://developer.apple.com/design/human-interface-guidelines/gestures) | Same vocabulary, either hand. The ring at the fingertip closes as the fingers do. |
 | Raised, stretched arms tire quickly. A bent arm between waist and shoulder costs least, and relative input lets people start from rest. | [Consumed Endurance](https://www.lri.fr/~anab/teaching/evaluation/papers/consumed-endurance.pdf) | All dragging is relative, so it can start from wherever the hand rests. Pointing is not: see the lesson below. |
-| Hands in view trigger things by accident. A 250 ms filter plus a stricter threshold cut false postures from 4.3% to 0.68%. Small targets fail: 18% errors at 40 mm against 6% at 160 mm. | [Gunslinger](https://www.lri.fr/~anab/teaching/evaluation/papers/gunslinger.pdf) | One open hand never changes anything. A pinch is judged against how that hand rests. Exploding needs both hands to move apart quickly, along the line between them. Dock controls grow in hands mode. |
-| Pinching moves the pointer. This causes 30% of errors on moving selections and 82% on still ones. A fixed look-back in time can make it worse. | [Heisenberg effect, CHI 2020](https://www.uni-ulm.de/fileadmin/website_uni_ulm/iui.inst.100/institut/mitarbeiterbereiche/wolf/HeisenbergCHI20.pdf) | The index fingertip aims. The moment the fingers start to close, the pointer rides on the palm instead, and glides back to the fingertip when they open. |
-| Jitter shows at low speed and lag at high speed. Filter hard when slow and lightly when fast. | [1€ filter](https://gery.casiez.net/1euro/) | 1€ filter on every landmark, tuned in that order, plus a small slack, so a hand held still leaves the pointer standing still. |
-| A comparable webcam system ran detection at about 46 ms a frame and recommended a single sensitivity control. | [Touchless image access](https://arxiv.org/pdf/2604.24235) | Detection runs in a worker and always takes the newest frame. One speed slider, for turning and moving only. |
+| Hands in view trigger things by accident. A 250 ms filter plus a stricter threshold cut false postures from 4.3% to 0.68%. Small targets fail: 18% errors at 40 mm against 6% at 160 mm. | [Gunslinger](https://www.lri.fr/~anab/teaching/evaluation/papers/gunslinger.pdf) | One open hand never changes anything. A pinch needs the fingertips to be close both in the picture and in depth. Exploding needs both hands to move apart quickly, along the line between them. Dock controls grow in hands mode. |
+| Pinching moves the pointer. This causes 30% of errors on moving selections and 82% on still ones. A fixed look-back in time can make it worse. | [Heisenberg effect, CHI 2020](https://www.uni-ulm.de/fileadmin/website_uni_ulm/iui.inst.100/institut/mitarbeiterbereiche/wolf/HeisenbergCHI20.pdf) | The index fingertip aims. A pinch lands where the fingertip was just before the fingers began to close, and drags follow the palm. |
+| Jitter shows at low speed and lag at high speed. Filter hard when slow and lightly when fast. | [1€ filter](https://gery.casiez.net/1euro/) | 1€ filter on every landmark, set light, because delay turned out to bother people more than a little tremble. |
+| A comparable webcam system ran detection at about 46 ms a frame and recommended a single sensitivity control. | [Touchless image access](https://arxiv.org/pdf/2604.24235) | We tried a sensitivity control and removed it: nobody could tell what to set it to. |
 | Browser viewers such as Mechaverse and urdf-loaders cover formats. People ask for ready samples and multi-file folders. | [Mechaverse](https://awesome.ecosyste.ms/projects/github.com%2Fjurmy24%2Fmechaverse), [ROS forum](https://discourse.openrobotics.org/t/web-urdf-viewer-by-frontend-developer-seeking-robotics-feedback/52743) | Drop a whole folder or zip. Three samples open with one click. |
 
 ## Gestures
@@ -40,15 +40,17 @@ Done means:
 | Pinch with both hands, then pull or push | Zooms, and moves with the hands |
 | Two open hands fling apart, or come together | Explodes, or rebuilds. Slow hands lead the parts, and they stay where the hands stop |
 
-### What the first live test taught us
+### What the live tests taught us
 
-The first version of x40 pointed worse than the small experiment before it. Three ideas that sounded right were wrong:
+The hand control began as a small experiment with one drone model. x40 replaced it twice, each time with changes that measured better on paper, and both times a real person found the experiment better. So x40 now uses the experiment's control as it was: the same camera settings, detection in step with drawing, smoothing, pinch limits, turning and gliding.
 
-- **The control area adapted.** It grew with the hand and slid along when the hand reached an edge, to save effort. But then the same place in the air no longer meant the same place on screen. After a trip to the edges the pointer was off by up to 840 pixels. It is now a fixed part of the picture.
-- **The knuckles led the pointer.** Steadier on paper, but people look at their fingertip.
-- **A small area covered the screen.** That magnified every tremble. The model shook 3 times as much as in the experiment, and turned more than twice as far.
+- **Delay is worse than a little tremble.** Heavier smoothing kept the pointer calmer, but it trailed 15 to 60 ms further behind slow hands and swallowed small corrections.
+- **The model should feel held.** Hands turn it freely about the screen's own axes. Turning on an upright axis suits a mouse, and felt stiff by hand. Using the mouse again brings the model upright.
+- **The same place in the air must always be the same place on the screen.** An area that grew and slid with the hand put the pointer off by up to 840 pixels.
+- **The fingertip points.** Leading with the knuckles is steadier, but people look at their fingertip.
+- **No sensitivity setting.** Nobody can know what to set it to.
 
-Pinches were also seen where there were none, because the fingertips were compared mostly as the camera sees them, with one limit for every hand. The gap is now half picture and half depth. It is compared with how that hand rests, and a pinch ends as soon as the fingers part from their tightest point.
+The numbers live in `hand.ts`, `gestures.ts` and `rig.ts`. Change them only with a live test.
 
 Hands are drawn over the model as see-through outlines, about a sixth of the window high, whatever the distance to the camera. Dots said too little, and life-size hands hid the model.
 

@@ -21,7 +21,7 @@ export function guideRows(tool: state.Tool, canExplode: boolean, amount: number)
   return rows.filter(r => r.step !== "explode" || canExplode);
 }
 
-const STEPS: Partial<Record<GestureMode, GuideStep>> = { point: "point", press: "pick", drag: "drag", move: "move", zoom: "zoom", explode: "explode" };
+const STEPS: Partial<Record<GestureMode, GuideStep>> = { hover: "point", press: "pick", rotate: "drag", move: "move", scale: "zoom", explode: "explode" };
 /** Lights up the row for what the hands are doing. */
 export function follow(mode: GestureMode): void { state.guideNow.value = STEPS[mode] ?? null; }
 

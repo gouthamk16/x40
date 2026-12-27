@@ -1,4 +1,4 @@
-import { shown, type ShownCursor } from "../input/hands/control";
+import { shown, type ShownHand } from "../input/hands/control";
 import { FINGERS, PALM } from "./hand-shapes";
 
 // Your hands, drawn over the model at a fixed size: big enough to read the fingers, small enough to see
@@ -7,29 +7,24 @@ const PALM_SIZE = 0.066;           // of the window's height, which makes a whol
 const SMALLEST = 38, LARGEST = 78; // px
 const ROOM = 4.2;                  // palm sizes from the fingertip to the edge of the drawing
 const FINGER = 0.36, SKIN = 0.32;  // finger width in palm sizes, and how solid the hand is
-const CATCH_UP = 32;               // per second: fills in between camera frames without visible lag
 const ACCENT = "#ff5a1f", DARK = "rgb(20 21 23)";
 
-interface Eased { id: number; x: number; y: number; outline: { x: number; y: number }[] }
-const eased: Eased[] = [0, 1].map(() => ({ id: -1, x: 0, y: 0, outline: [] }));
+const drawn: (ShownHand | undefined)[] = [];
 const mould = document.createElement("canvas");
 
-/** Moves the hands. Runs on every screen refresh, more often than the camera delivers. */
-export function drawHands(dt: number): void {
-  const k = 1 - Math.exp(-CATCH_UP * dt);
-  eased.forEach((e, i) => {
-    const cursor = shown.cursors[i], canvas = document.querySelector<HTMLCanvasElement>(`#hand-${i}`);
+/** Draws the hands exactly as last read. Easing them would make them trail behind the real ones. */
+export function drawHands(): void {
+  [0, 1].forEach(i => {
+    const hand = shown.drawn[i], canvas = document.querySelector<HTMLCanvasElement>(`#hand-${i}`);
     if (!canvas) return;
-    canvas.hidden = !cursor;
-    if (!cursor) { e.id = -1; return; }
-    if (e.id !== cursor.id) Object.assign(e, { id: cursor.id, x: cursor.x, y: cursor.y, outline: cursor.outline });
-    e.x += (cursor.x - e.x) * k; e.y += (cursor.y - e.y) * k;
-    e.outline = cursor.outline.map((p, j) => { const was = e.outline[j]!; return { x: was.x + (p.x - was.x) * k, y: was.y + (p.y - was.y) * k }; });
-    draw(canvas, e, cursor);
+    canvas.hidden = !hand;
+    if (!hand || drawn[i] === hand) return;
+    drawn[i] = hand;
+    draw(canvas, hand);
   });
 }
 
-function draw(canvas: HTMLCanvasElement, hand: Eased, cursor: ShownCursor): void {
+function draw(canvas: HTMLCanvasElement, hand: ShownHand): void {
   const palm = Math.min(LARGEST, Math.max(SMALLEST, innerHeight * PALM_SIZE)), half = Math.round(palm * ROOM), ratio = Math.min(2, devicePixelRatio || 1), size = half * 2 * ratio;
   if (canvas.width !== size) { canvas.width = canvas.height = mould.width = mould.height = size; canvas.style.width = canvas.style.height = `${half * 2}px`; }
   if (mould.width !== size) mould.width = mould.height = size;
@@ -45,10 +40,10 @@ function draw(canvas: HTMLCanvasElement, hand: Eased, cursor: ShownCursor): void
   // The edge is the hand drawn a little too large, with the hand itself cut out of it.
   shape.globalCompositeOperation = "source-over";
   fill(shape, path, width + 5, DARK);
-  fill(shape, path, width + 2, cursor.pinched ? ACCENT : "#fff");
+  fill(shape, path, width + 2, hand.pinched ? ACCENT : "#fff");
   shape.globalCompositeOperation = "destination-out";
   fill(shape, path, width - 2, "#000");
-  ink.globalAlpha = cursor.active ? 1 : 0.4;
+  ink.globalAlpha = hand.active ? 1 : 0.4;
   stamp(ink, mould, half);
   shape.globalCompositeOperation = "source-over";
   shape.clearRect(-half, -half, half * 2, half * 2);
@@ -56,7 +51,7 @@ function draw(canvas: HTMLCanvasElement, hand: Eased, cursor: ShownCursor): void
   ink.globalAlpha *= SKIN;
   stamp(ink, mould, half);
   ink.globalAlpha = 1;
-  if (cursor.active) target(ink, cursor);
+  if (hand.active) target(ink, hand, palm);
 }
 
 function outlineOf(p: { x: number; y: number }[]): { palm: Path2D; fingers: Path2D } {
@@ -73,13 +68,14 @@ function fill(ink: CanvasRenderingContext2D, { palm, fingers }: ReturnType<typeo
 }
 function stamp(ink: CanvasRenderingContext2D, from: HTMLCanvasElement, half: number): void { ink.drawImage(from, -half, -half, half * 2, half * 2); }
 
-/** A ring on the exact spot. It closes with the fingers and fills when they meet. */
-function target(ink: CanvasRenderingContext2D, { closing, pinched, onControl }: ShownCursor): void {
+/** A ring on the exact spot: the fingertip, or between the fingers while they pinch. It closes with the fingers and fills when they meet. */
+function target(ink: CanvasRenderingContext2D, { mark, closing, pinched, onControl }: ShownHand, palm: number): void {
+  const x = mark.x * palm, y = mark.y * palm;
   ink.beginPath();
-  ink.arc(0, 0, 15 - 7 * closing, 0, Math.PI * 2);
+  ink.arc(x, y, 15 - 7 * closing, 0, Math.PI * 2);
   ink.lineWidth = 6; ink.strokeStyle = "rgb(20 21 23 / .55)"; ink.stroke();
   ink.lineWidth = 3; ink.strokeStyle = ACCENT; ink.stroke();
   ink.fillStyle = ACCENT;
-  if (!pinched) { ink.globalAlpha = onControl ? 0.45 : 0; ink.fill(); ink.globalAlpha = 1; ink.beginPath(); ink.arc(0, 0, 2.5, 0, Math.PI * 2); }
+  if (!pinched) { ink.globalAlpha = onControl ? 0.45 : 0; ink.fill(); ink.globalAlpha = 1; ink.beginPath(); ink.arc(x, y, 2.5, 0, Math.PI * 2); }
   ink.fill();
 }

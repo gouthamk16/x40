@@ -14,9 +14,8 @@ function hasGraphics(): boolean {
   return !/swiftshader|llvmpipe|software|basic render/i.test(name);
 }
 
-/** Runs in the worker, or on the page where workers are not available. */
 export class Detector {
-  private constructor(private landmarker: HandLandmarker, readonly onGpu: boolean) {}
+  private constructor(private landmarker: HandLandmarker) {}
 
   static async create({ loaderUrl, program, networks }: DetectorFiles): Promise<Detector> {
     const files = { wasmLoaderPath: loaderUrl, wasmBinaryPath: URL.createObjectURL(new Blob([program], { type: "application/wasm" })) };
@@ -26,13 +25,12 @@ export class Detector {
       minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5,
     });
     // Some laptops have no graphics path the detector can use. The processor is slower but works.
-    if (hasGraphics()) try { return new Detector(await make("GPU"), true); } catch (error) { console.warn("Tracking without the graphics chip:", error); }
-    return new Detector(await make("CPU"), false);
+    if (hasGraphics()) try { return new Detector(await make("GPU")); } catch (error) { console.warn("Tracking without the graphics chip:", error); }
+    return new Detector(await make("CPU"));
   }
 
-  detect(picture: ImageBitmap | HTMLVideoElement, time: number): RawHand[] {
+  detect(picture: HTMLVideoElement, time: number): RawHand[] {
     const found = this.landmarker.detectForVideo(picture, time);
     return found.landmarks.map((landmarks, i) => ({ landmarks, world: found.worldLandmarks[i]! }));
   }
-  close(): void { this.landmarker.close(); }
 }
