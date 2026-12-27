@@ -23,9 +23,11 @@ export function targetAt(x: number, y: number): PageTarget | null {
 }
 const isOff = (e: HTMLElement) => (e as HTMLButtonElement).disabled === true || e.closest("[inert], [hidden]") !== null;
 
-export function press(target: PageTarget): void {
-  target.element.focus({ preventScroll: true });
-  if (!isSlider(target.element)) target.element.click();
+/** Something that pointing can press. Sliders are dragged with a pinch instead. */
+export const isPressable = ({ element }: PageTarget): boolean => element.matches(CONTROLS) && !isSlider(element);
+export function press({ element }: PageTarget): void {
+  element.focus({ preventScroll: true });
+  element.click();
 }
 export const isSlider = (e: HTMLElement): e is HTMLInputElement => e instanceof HTMLInputElement && e.type === "range";
 

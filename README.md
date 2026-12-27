@@ -24,7 +24,7 @@ Nothing is uploaded. Your models and the camera picture stay on your computer, a
 | Do this | It does this |
 |---|---|
 | Point with your index finger | Lights up the part or button under your fingertip |
-| Pinch and let go | Clicks it. Twice on a part zooms to it |
+| Keep pointing at it | A small circle fills around your fingertip. When it is full, the part is selected or the button is pressed |
 | Hold a pinch and move | Turns the model, or moves it, or bends a joint, whichever tool is chosen at the bottom |
 | Make a fist and move | Moves the model |
 | Pinch with both hands and pull apart | Zooms in. Push together to zoom out |

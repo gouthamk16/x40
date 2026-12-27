@@ -51,7 +51,9 @@ function draw(canvas: HTMLCanvasElement, hand: ShownHand): void {
   ink.globalAlpha *= SKIN;
   stamp(ink, mould, half);
   ink.globalAlpha = 1;
-  if (hand.active) target(ink, hand, palm);
+  if (hand.chosen) tick(ink);
+  else if (hand.filling > 0) circle(ink, hand.filling);
+  else if (hand.active) target(ink, hand, palm);
 }
 
 function outlineOf(p: { x: number; y: number }[]): { palm: Path2D; fingers: Path2D } {
@@ -78,4 +80,25 @@ function target(ink: CanvasRenderingContext2D, { mark, closing, pinched, onContr
   ink.fillStyle = ACCENT;
   if (!pinched) { ink.globalAlpha = onControl ? 0.45 : 0; ink.fill(); ink.globalAlpha = 1; ink.beginPath(); ink.arc(x, y, 2.5, 0, Math.PI * 2); }
   ink.fill();
+}
+
+const CIRCLE = 17;   // px
+/** Fills clockwise around the fingertip while it keeps pointing at something that can be chosen. */
+function circle(ink: CanvasRenderingContext2D, filled: number): void {
+  const ring = (width: number, color: string, share: number) => {
+    ink.beginPath();
+    ink.arc(0, 0, CIRCLE, -Math.PI / 2, (share * 2 - 0.5) * Math.PI);
+    ink.lineWidth = width; ink.strokeStyle = color; ink.stroke();
+  };
+  ring(10, DARK, 1); ring(6, "#fff", 1); ring(6, ACCENT, filled);
+  ink.beginPath(); ink.arc(0, 0, 3, 0, Math.PI * 2);
+  ink.fillStyle = ACCENT; ink.fill();
+}
+/** Says that it has been chosen. */
+function tick(ink: CanvasRenderingContext2D): void {
+  ink.beginPath(); ink.arc(0, 0, CIRCLE + 3, 0, Math.PI * 2);
+  ink.fillStyle = ACCENT; ink.fill();
+  ink.lineWidth = 2; ink.strokeStyle = DARK; ink.stroke();
+  ink.beginPath(); ink.moveTo(-8, 0.5); ink.lineTo(-2.5, 6); ink.lineTo(8, -5.5);
+  ink.lineWidth = 3.5; ink.stroke();
 }

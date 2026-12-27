@@ -2,16 +2,20 @@ import { viewer } from "../../app/actions";
 import * as state from "../../app/state";
 import { ModelPointer } from "../model-pointer";
 import type { RawHand } from "./detector";
+import { Dwell } from "./dwell";
 import { Gestures, type GestureEvent } from "./gestures";
 import { follow, learned } from "./guide";
 import { middle, type Hand, type Spot } from "./hand";
-import { isSlider, letGo, press, scrollerOf, slide, targetAt, type PageTarget } from "./page-target";
+import { isPressable, isSlider, letGo, press, scrollerOf, slide, targetAt, type PageTarget } from "./page-target";
 import { HandTracker } from "./tracker";
 
 const NOBODY = 4000;        // ms without a hand before saying so
 const SLOW = 11;            // detections a second below which it feels sluggish
 const MOUSE_WINS = 900;     // ms after the mouse moves in which hands do not highlight
 const THROW = 0.45;         // screen heights a second: letting go faster than this keeps the model turning
+
+const STEADY = 28;          // px a finger may wander while it marks a point to measure
+const CHOSEN = 350;         // ms the tick stays after choosing
 
 const RESUME = "x40-hands", RESUME_WITHIN = 120_000;
 
@@ -22,7 +26,10 @@ const PROBLEMS: Record<string, string> = {
 };
 
 /** A hand to draw. `outline` and `mark` are in palm sizes around the fingertip, which is at x and y in pixels. */
-export interface ShownHand { x: number; y: number; outline: Spot[]; mark: Spot; closing: number; pinched: boolean; active: boolean; onControl: boolean }
+export interface ShownHand { x: number; y: number; outline: Spot[]; mark: Spot; closing: number; pinched: boolean; active: boolean; onControl: boolean;
+  /** How full the circle around the fingertip is, 0 to 1, and whether it has just been completed. */
+  filling: number; chosen: boolean;
+}
 /** Read by the drawing on every frame. Kept out of signals, which would redraw the page 60 times a second. */
 export const shown: { drawn: ShownHand[]; hands: Hand[] } = { drawn: [], hands: [] };
 
@@ -34,6 +41,9 @@ class HandControl {
   private grabbed: PageTarget | null = null;
   /** Where the pinch is now, in pixels, or nothing while no pinch holds anything. */
   private held: Spot | null = null;
+  private dwell = new Dwell();
+  private chosenAt = -Infinity;
+  private steady: Spot | null = null;
   private pull: { time: number; dx: number; dy: number }[] = [];
   private lastSeen = 0;
   private mouseMoved = -Infinity;
@@ -64,6 +74,7 @@ class HandControl {
     this.gestures.reset();
     this.release();
     this.unmark();
+    this.dwell.reset();
     this.pointer.leave();
     Object.assign(shown, { drawn: [], hands: [] });
     state.hands.value = { kind: "off" }; state.handMode.value = "idle"; state.handHint.value = null; follow("idle");
@@ -89,19 +100,20 @@ class HandControl {
     if (hands.length) this.lastSeen = time;
     for (const event of gestures.update(hands, time, innerWidth / innerHeight, video.videoWidth / video.videoHeight || 4 / 3)) this.act(event, time);
     if (this.held && gestures.mode !== "press" && gestures.mode !== "rotate") this.release();
+    if (gestures.mode !== "hover") this.dwell.reset();
     state.handMode.value = gestures.mode;
-    follow(gestures.mode);
+    follow(gestures.mode, this.dwell.progress > 0);
     state.handHint.value = this.hint(time);
-    Object.assign(shown, { drawn: gestures.hands.map(h => this.show(h, video.videoWidth / video.videoHeight || 4 / 3)), hands: gestures.hands });
+    Object.assign(shown, { drawn: gestures.hands.map(h => this.show(h, video.videoWidth / video.videoHeight || 4 / 3, time)), hands: gestures.hands });
   }
 
   private act(event: GestureEvent, time: number): void {
     const { rig } = viewer;
     switch (event.type) {
-      case "hover": return this.point(event.x * innerWidth, event.y * innerHeight);
+      case "hover": return this.hover(event.x * innerWidth, event.y * innerHeight, time);
       case "leave": this.unmark(); return this.pointer.leave();
       case "press": return this.press(event.x * innerWidth, event.y * innerHeight);
-      case "click": return this.click(time);
+      case "click": return this.release();       // a pinch only holds. Pointing chooses
       case "rotate": return this.drag(event.dx, event.dy, time);
       case "release": return this.letGo(time);
       case "move": rig.slide(event.dx * innerHeight, event.dy * innerHeight); return learned("move");
@@ -112,25 +124,38 @@ class HandControl {
       case "burst": state.exploded.value = event.to; return learned("explode");
     }
   }
-  private point(x: number, y: number): void {
+  private hover(x: number, y: number, time: number): void {
+    if (performance.now() - this.mouseMoved < MOUSE_WINS) return this.dwell.reset();
+    const target = this.point(x, y);
+    if (!this.dwell.update(this.choice(target, x, y), { x, y }, time)) return;
+    this.chosenAt = time;
+    learned("pick");
+    if (target) return press(target);
+    this.pointer.down(x, y, true);
+    this.pointer.click(time);
+  }
+  /** What would be chosen here, or null for nothing. The same thing gives the same answer every time. */
+  private choice(target: PageTarget | null, x: number, y: number): unknown {
+    if (target) return isPressable(target) ? target.element : null;
+    const part = state.hovered.value;
+    if (state.tool.value !== "measure" || !part) return part === state.selected.value ? null : part;
+    if (!this.steady || Math.hypot(x - this.steady.x, y - this.steady.y) > STEADY) this.steady = { x, y };
+    return this.steady;
+  }
+  /** Lights up what is under the finger. Returns the control there, or null over the model. */
+  private point(x: number, y: number): PageTarget | null {
     learned("point");
-    if (performance.now() - this.mouseMoved < MOUSE_WINS) return;
     const target = targetAt(x, y);
     this.unmark(target?.element);
     target?.element.setAttribute("data-pointed", "");
     if (target) this.pointer.leave(); else this.pointer.hover(x, y, true);
+    return target;
   }
   private press(x: number, y: number): void {
-    this.point(x, y);
     this.held = { x, y };
     this.pull = [];
-    this.grabbed = targetAt(x, y);
+    this.grabbed = this.point(x, y);
     if (!this.grabbed) this.pointer.down(x, y, true);
-  }
-  private click(time: number): void {
-    learned("pick");
-    if (this.grabbed) press(this.grabbed); else this.pointer.click(time);
-    this.release();
   }
   private drag(dx: number, dy: number, time: number): void {
     learned("drag");
@@ -156,10 +181,14 @@ class HandControl {
     document.querySelectorAll("[data-pointed]").forEach(e => { if (e !== except) e.removeAttribute("data-pointed"); });
   }
 
-  private show(hand: Hand, cameraAspect: number): ShownHand {
+  private show(hand: Hand, cameraAspect: number, time: number): ShownHand {
     const { mode, lead } = this.gestures, x = hand.tip.x * innerWidth, y = hand.tip.y * innerHeight;
     const outline = hand.outline(cameraAspect), pinched = hand.pose === "pinch", active = mode === "scale" || mode === "explode" || hand === lead;
-    return { x, y, outline, mark: pinched ? middle(outline[4]!, outline[8]!) : { x: 0, y: 0 }, closing: hand.closing, pinched, active, onControl: mode === "hover" && active && !!targetAt(x, y) };
+    const pointing = mode === "hover" && active;
+    return {
+      x, y, outline, mark: pinched ? middle(outline[4]!, outline[8]!) : { x: 0, y: 0 }, closing: hand.closing, pinched, active,
+      onControl: pointing && !!targetAt(x, y), filling: pointing ? this.dwell.progress : 0, chosen: pointing && time - this.chosenAt < CHOSEN,
+    };
   }
   private hint(time: number): string | null {
     const { health } = this.tracker!;

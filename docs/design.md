@@ -33,8 +33,7 @@ Done means:
 | Hands | Result |
 |---|---|
 | Point | The fingertip aims. The part or button under it lights up |
-| Pinch and let go | Clicks it |
-| The same twice on a part | Frames it. On empty space, frames everything |
+| Keep pointing for 1.8 s | A circle fills around the fingertip, then selects the part or presses the button |
 | Hold a pinch and move | The dock's tool: turn, move, or pose a joint |
 | Fist and move | Moves the model |
 | Pinch with both hands, then pull or push | Zooms, and moves with the hands |
@@ -48,6 +47,7 @@ The hand control began as a small experiment with one drone model. x40 replaced 
 - **The model should feel held.** Hands turn it freely about the screen's own axes. Turning on an upright axis suits a mouse, and felt stiff by hand. Using the mouse again brings the model upright.
 - **The same place in the air must always be the same place on the screen.** An area that grew and slid with the hand put the pointer off by up to 840 pixels.
 - **The fingertip points.** Leading with the knuckles is steadier, but people look at their fingertip.
+- **Pointing and waiting selects.** A pinch then only ever means holding, so a false one can no longer press anything. [A study of finger pointing in the air](https://www.yorku.ca/mack/iss2022.html) found 0.8 s best, with no errors, for targets people had already chosen. Here they also point just to look around, so it takes 0.3 s for the circle to show, as [Microsoft advises](https://learn.microsoft.com/en-us/windows/mixed-reality/design/gaze-and-dwell-head), and 1.5 s to fill. The time is in `dwell.ts`.
 - **No sensitivity setting.** Nobody can know what to set it to.
 
 The numbers live in `hand.ts`, `gestures.ts` and `rig.ts`. Change them only with a live test.

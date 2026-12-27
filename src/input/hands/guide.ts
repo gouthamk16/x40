@@ -12,7 +12,7 @@ const DRAGS: Record<state.Tool, string> = { turn: "Turn the model", move: "Move 
 export function guideRows(tool: state.Tool, canExplode: boolean, amount: number): GuideRow[] {
   const rows: GuideRow[] = [
     { step: "point", hand: "point", how: "Point", does: "Your fingertip aims" },
-    { step: "pick", hand: "pinch", how: "Pinch and let go", does: tool === "measure" ? "Mark a point" : "Select, or press" },
+    { step: "pick", hand: "point", how: "Keep pointing", does: tool === "measure" ? "Fill the circle to mark" : "Fill the circle to select" },
     { step: "drag", hand: "pinch", how: "Hold a pinch, move", does: DRAGS[tool] },
     { step: "move", hand: "fist", how: "Fist and move", does: "Move the model" },
     { step: "zoom", hand: "pinch", two: true, how: "Pinch both hands", does: "Pull apart to zoom in" },
@@ -21,9 +21,9 @@ export function guideRows(tool: state.Tool, canExplode: boolean, amount: number)
   return rows.filter(r => r.step !== "explode" || canExplode);
 }
 
-const STEPS: Partial<Record<GestureMode, GuideStep>> = { hover: "point", press: "pick", rotate: "drag", move: "move", scale: "zoom", explode: "explode" };
+const STEPS: Partial<Record<GestureMode, GuideStep>> = { hover: "point", press: "drag", rotate: "drag", move: "move", scale: "zoom", explode: "explode" };
 /** Lights up the row for what the hands are doing. */
-export function follow(mode: GestureMode): void { state.guideNow.value = STEPS[mode] ?? null; }
+export function follow(mode: GestureMode, choosing = false): void { state.guideNow.value = choosing ? "pick" : STEPS[mode] ?? null; }
 
 /** Ticks a row off once it has really been done. */
 export function learned(step: GuideStep): void {
