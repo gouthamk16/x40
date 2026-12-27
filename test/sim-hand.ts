@@ -2,12 +2,11 @@ import type { RawHand } from "../src/input/hands/detector";
 import { HAND_SHAPES } from "../src/ui/hand-shapes";
 
 export type SimPose = "relaxed" | "pinch" | "palm" | "fist";
-const FIST: [number, number][] = [[-15,50],[15,36],[36,6],[35,-24],[20,-42],[34,-26],[32,-50],[29,-23],[30,-9],[11,-26],[9,-49],[8,-13],[11,-4],[-12,-21],[-13,-39],[-11,-6],[-9,2],[-36,-15],[-34,-27],[-30,-5],[-28,2]];
 /** A hand at ease: fingers together, thumb and index a little apart. Pinching moves only those two. */
 const EASY: [number, number][] = [[4,50],[17,38],[30,26],[38,12],[42,-2],[6,1],[13,-14],[17,-26],[18,-36],[-3,-1],[-1,-22],[1,-36],[2,-48],[-12,3],[-10,-16],[-9,-30],[-8,-42],[-18,13],[-20,-4],[-19,-17],[-18,-28]];
 const THUMB_AND_INDEX = [1, 2, 3, 4, 5, 6, 7, 8];
 const EASY_PINCH = EASY.map((p, i): [number, number] => (THUMB_AND_INDEX.includes(i) ? HAND_SHAPES.pinch[i]! : p));
-const SHAPES: Record<SimPose, [number, number][]> = { relaxed: EASY, pinch: EASY_PINCH, palm: HAND_SHAPES.palm, fist: FIST };
+const SHAPES: Record<SimPose, [number, number][]> = { relaxed: EASY, pinch: EASY_PINCH, palm: HAND_SHAPES.palm, fist: HAND_SHAPES.fist };
 
 export const CAMERA_ASPECT = 4 / 3;
 /** A small repeatable random source, so a failing test fails every time. */

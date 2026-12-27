@@ -1,6 +1,7 @@
 import { Box3, Group, Matrix4, Mesh, Sphere, Vector3, type Object3D } from "three";
 import { computeBoundsTree, disposeBoundsTree } from "three-mesh-bvh";
 import { isMovable, type Joint, type Link, type RobotModel } from "../formats/model";
+import { stagger } from "./burst";
 import { explodeOffsets } from "./explode";
 import type { ShapeFactory } from "./shapes";
 
@@ -25,6 +26,8 @@ export class RobotScene {
   readonly values = new Map<string, number>();
   private readonly joints = new Map<string, Joint>();
   private offsets = new Map<string, Vector3>();
+  /** 1 for the part that travels furthest, down to 0. Decides the order in which parts leave. */
+  private ranks = new Map<string, number>();
   private exploded = 0;
 
   private constructor(readonly model: RobotModel, private shapes: ShapeFactory) {}
@@ -38,6 +41,8 @@ export class RobotScene {
     await scene.dress(progress);
     scene.pose({});
     scene.offsets = explodeOffsets(scene);
+    const furthest = Math.max(...[...scene.offsets.values()].map(o => o.length()), 1e-9);
+    for (const [name, offset] of scene.offsets) scene.ranks.set(name, offset.length() / furthest);
     return scene;
   }
 
@@ -131,9 +136,10 @@ export class RobotScene {
     }
     const offset = this.offsets.get(joint.child);
     if (offset && this.exploded) {
-      m.elements[12] += offset.x * this.exploded;
-      m.elements[13] += offset.y * this.exploded;
-      m.elements[14] += offset.z * this.exploded;
+      const out = stagger(this.exploded, this.ranks.get(joint.child)!);
+      m.elements[12] += offset.x * out;
+      m.elements[13] += offset.y * out;
+      m.elements[14] += offset.z * out;
     }
     node.group.matrixWorldNeedsUpdate = true;
   }

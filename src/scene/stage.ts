@@ -60,6 +60,12 @@ export class Stage {
     this.renderer.toneMappingExposure = dark ? 0.72 : 0.84;
   }
 
+  /** Stronger light from one side and deeper shadows, as in a photo studio. */
+  setLook(photo: boolean): void {
+    this.sun.intensity = photo ? 3.6 : 2.1;
+    this.scene.environmentIntensity = photo ? 0.55 : 0.75;
+  }
+
   /** Lays the ground under the model and points the shadow at it. Returns the size of a grid square. */
   ground(around: Sphere, floor: number): number {
     const { center: c, radius: r } = around;

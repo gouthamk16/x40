@@ -8,11 +8,12 @@ import { attachKeyboard } from "../input/keyboard";
 import { attachMouse } from "../input/mouse";
 import { CameraCard, drawTracked, video } from "./CameraCard";
 import { Dock } from "./Dock";
+import { Guide } from "./Guide";
+import { drawHands } from "./hand-drawing";
 import { Icon } from "./icons";
 import { Inspector } from "./Inspector";
-import { Lesson } from "./Lesson";
 import { OpenSheet } from "./OpenSheet";
-import { Overlay, placeCursors, placeLabels } from "./Overlay";
+import { Overlay, placeLabels } from "./Overlay";
 import { SidePanel } from "./SidePanel";
 import { followTheme } from "./theme";
 import { TopBar } from "./TopBar";
@@ -29,7 +30,7 @@ export function App() {
     <div class={`app ${state.touching.value ? "touching" : ""}`} data-tool={state.tool.value} data-bare={state.bare.value} data-hands={state.handsOn.value}>
       <canvas ref={canvas} id="stage" data-tool={state.tool.value} tabIndex={0} aria-label="3D model. Drag to turn, scroll to zoom, click a part for details. Arrow keys turn, plus and minus zoom." />
       <Overlay />
-      {!state.bare.value && <><TopBar /><SidePanel /><div class="right"><Inspector /><CameraCard /></div>{ready && <Dock />}<Lesson /></>}
+      {!state.bare.value && <><TopBar /><SidePanel /><div class="right"><Inspector /><CameraCard /></div>{ready && <Dock />}<Guide /></>}
       {state.bare.value && <button class="unbare" type="button" data-hand onClick={() => { state.bare.value = false; }}><Icon name="bare" />Show controls</button>}
       <Loading />
       <Notice />
@@ -63,7 +64,7 @@ function start(canvas: HTMLCanvasElement): () => void {
     const dt = Math.min(0.05, Math.max(0, (now - before) / 1000));
     before = now;
     viewer.advance(dt);
-    placeCursors(dt);
+    drawHands(dt);
     drawTracked();
     requestAnimationFrame(tick);
   };

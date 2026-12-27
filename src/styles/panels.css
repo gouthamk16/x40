@@ -14,10 +14,11 @@
 .explode { display: flex; align-items: center; gap: 12px; padding: 0 12px; margin: 0 2px; border-inline: 1px solid var(--line); font-weight: 500; }
 .explode input { width: clamp(90px, 13vw, 180px); }
 
-.menu { position: absolute; bottom: calc(100% + 10px); right: 0; width: 288px; padding: 14px; display: grid; gap: 4px; background: var(--panel); border-radius: 14px; box-shadow: var(--shade); }
+.menu { position: absolute; bottom: calc(100% + 10px); right: 0; width: 320px; padding: 14px; display: grid; gap: 4px; background: var(--panel); border-radius: 14px; box-shadow: var(--shade); }
 .menu h2 { font-size: 14px; color: var(--soft); font-weight: 500; margin: 4px 0; }
 .views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 6px; }
 .views button { padding: 0 6px; }
+.views button[aria-checked=true] { color: var(--panel); background: var(--ink); }
 .switch { justify-content: space-between; background: none; padding: 0 8px; margin: 0 -8px; }
 .switch i { width: 36px; height: 22px; border-radius: 11px; background: var(--track); position: relative; transition: background .15s; }
 .switch i::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 16px; border-radius: 50%; background: #fff; transition: translate .15s; }

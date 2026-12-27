@@ -1,5 +1,6 @@
 import { home, setCut, setMarks, viewer } from "../app/actions";
 import * as state from "../app/state";
+import { LOOKS } from "../scene/looks";
 import type { ViewName } from "../scene/rig";
 import type { Marks } from "../scene/viewer";
 import { Icon, type IconName } from "./icons";
@@ -13,7 +14,6 @@ const TOOLS: { tool: state.Tool; icon: IconName; label: string; tip: string }[] 
 
 export function Dock() {
   const tools = TOOLS.filter(t => t.tool !== "pose" || state.jointCount.value > 0);
-  const several = (state.model.value?.links.filter(l => l.visuals.length).length ?? 0) > 1;
   return (
     <div class="dock chrome" data-surface>
       {state.viewMenu.value && <ViewMenu />}
@@ -24,7 +24,7 @@ export function Dock() {
           </button>
         ))}
       </div>
-      {several && (
+      {state.severalParts.value && (
         <label class="explode" title="Pull the parts away from each other (E)">
           <span>Explode</span>
           <input id="explode" data-hand type="range" min="0" max="1" step="any" value={state.exploded.value} style={{ "--part": state.exploded.value }} onInput={e => { state.exploded.value = Number(e.currentTarget.value); }} />
@@ -48,6 +48,8 @@ function ViewMenu() {
   ];
   return (
     <div class="menu" data-surface>
+      <h2>Style</h2>
+      <div class="views" role="radiogroup" aria-label="Style">{LOOKS.map(({ look, label }) => <button key={look} type="button" data-hand role="radio" aria-checked={state.look.value === look} onClick={() => { state.look.value = look; }}>{label}</button>)}</div>
       <h2>Look from</h2>
       <div class="views">{VIEWS.map(([name, label]) => <button key={name} type="button" data-hand onClick={() => viewer.look(name)}>{label}</button>)}</div>
       <h2>Show</h2>

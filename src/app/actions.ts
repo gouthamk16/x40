@@ -18,6 +18,7 @@ export function connect(canvas: HTMLCanvasElement): void {
   effect(() => viewer.hover(state.hovered.value));
   effect(() => viewer.select(state.selected.value));
   effect(() => viewer.setCut(state.cut.value));
+  effect(() => viewer.setLook(state.look.value));
   effect(() => viewer.setMarks(state.marks.value));
   effect(() => { viewer.explode(state.exploded.value); state.measured.value = []; });
   effect(() => viewer.setVisibility(new Set(state.hidden.value), isolatedLinks(state.isolated.value)));

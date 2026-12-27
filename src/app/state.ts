@@ -5,6 +5,8 @@ import type { Recent } from "../files/recent";
 import type { Entry } from "../formats/open";
 import type { RobotModel } from "../formats/model";
 import type { GestureMode } from "../input/hands/gestures";
+import type { GuideStep } from "../input/hands/guide";
+import type { Look } from "../scene/looks";
 import type { Cut, Marks } from "../scene/viewer";
 
 export type Tool = "turn" | "move" | "pose" | "measure";
@@ -32,6 +34,7 @@ export const hidden = signal<ReadonlySet<string>>(new Set());
 export const isolated = signal<string | null>(null);
 export const exploded = signal(0);
 export const joints = signal<Record<string, number>>({});
+export const look = signal<Look>("standard");
 export const marks = signal<Marks>({ grid: true, frames: false, mass: false, collisions: false });
 export const cut = signal<Cut | null>(null);
 export const measured = signal<Vector3[]>([]);
@@ -40,11 +43,16 @@ export const measured = signal<Vector3[]>([]);
 export const hands = signal<HandState>({ kind: "off" });
 export const handMode = signal<GestureMode>("idle");
 export const handHint = signal<string | null>(null);
-export const lesson = signal<number | null>(null);
+/** The list of hand movements beside the model, the one being made, and those made so far. */
+export const guide = signal(stored("guide", "1") === "1");
+export const guideNow = signal<GuideStep | null>(null);
+export const guideDone = signal<ReadonlySet<GuideStep>>(new Set());
 export const showCamera = signal(stored("camera", "1") === "1");
-export const sensitivity = signal(Number(stored("sensitivity", "1")) || 1);
+/** How far the model moves for a movement of the hand. Pointing is not affected. */
+export const handSpeed = signal(Number(stored("hand-speed", "1")) || 1);
 
 export const handsOn = computed(() => hands.value.kind === "on");
+export const severalParts = computed(() => (model.value?.links.filter(l => l.visuals.length).length ?? 0) > 1);
 export const jointCount = computed(() => model.value?.joints.filter(j => !j.mimic && (j.type === "revolute" || j.type === "continuous" || j.type === "prismatic")).length ?? 0);
 
 export function stored(key: string, fallback: string): string {

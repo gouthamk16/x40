@@ -6,7 +6,7 @@ const CLICK_TRAVEL = 5;   // px
 
 /** Mouse and touch on the 3D view. Right button, middle button or shift moves instead of turning. */
 export function attachMouse(canvas: HTMLElement): void {
-  const pointer = new ModelPointer(), down = new Map<number, { x: number; y: number }>();
+  const pointer = new ModelPointer("mouse"), down = new Map<number, { x: number; y: number }>();
   let travel = 0, last = { gap: 1, x: 0, y: 0 };
   const pair = () => { const [a, b] = [...down.values()] as [{ x: number; y: number }, { x: number; y: number }]; return { gap: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
 
@@ -40,6 +40,7 @@ export function attachMouse(canvas: HTMLElement): void {
   canvas.addEventListener("contextmenu", e => e.preventDefault());
   canvas.addEventListener("wheel", e => {
     e.preventDefault();
+    viewer.rig.held = "mouse";
     const step = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
     // Trackpad pinches arrive as wheel events with ctrl held, in much smaller steps.
     viewer.rig.zoom(Math.exp(-Math.max(-120, Math.min(120, step)) * (e.ctrlKey ? 0.01 : 0.0016)), e.clientX, e.clientY);

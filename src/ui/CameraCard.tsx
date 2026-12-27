@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import * as state from "../app/state";
 import { handControl, shown } from "../input/hands/control";
-import { startLessons } from "../input/hands/lesson";
+import { showGuide } from "../input/hands/guide";
 import { FINGERS, PALM } from "./hand-shapes";
 import { Icon } from "./icons";
 
@@ -18,9 +18,9 @@ export function CameraCard() {
   return (
     <div class="camera chrome" data-surface>
       <div class="picture" ref={slot}><canvas id="tracked" width="320" height="240" /></div>
-      <p role="status">{hint ?? "Two flat palms, held still, explode the model"}</p>
-      <label><span>Sensitivity</span><input id="sensitivity" data-hand type="range" min="0.6" max="1.8" step="any" value={state.sensitivity.value} style={{ "--part": (state.sensitivity.value - 0.6) / 1.2 }} onInput={e => handControl.setSensitivity(Number(e.currentTarget.value))} /></label>
-      <div class="actions"><button type="button" data-hand onClick={startLessons}>Show tips</button><button type="button" data-hand onClick={() => setCamera(false)}>Hide camera</button></div>
+      {hint && <p role="status">{hint}</p>}
+      <label title="How far the model turns and moves with your hand. Pointing stays the same"><span>Speed</span><input id="hand-speed" data-hand type="range" min="0.5" max="2" step="any" value={state.handSpeed.value} style={{ "--part": (state.handSpeed.value - 0.5) / 1.5 }} onInput={e => handControl.setSpeed(Number(e.currentTarget.value))} /></label>
+      <div class="actions"><button type="button" data-hand aria-pressed={state.guide.value} onClick={() => showGuide(!state.guide.value)}>Guide</button><button type="button" data-hand onClick={() => setCamera(false)}>Hide camera</button></div>
     </div>
   );
 }

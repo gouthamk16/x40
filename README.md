@@ -23,21 +23,22 @@ Nothing is uploaded. Your models and the camera picture stay on your computer, a
 
 | Do this | It does this |
 |---|---|
-| Point, fingers relaxed | Highlights a part or a button |
-| Pinch quickly | Clicks it |
-| Pinch twice on a part | Zooms to it |
-| Pinch and drag | Turns the model, or moves it, or bends a joint, whichever tool is chosen at the bottom |
-| Pinch with both hands and pull apart | Zooms |
-| Hold two flat palms up, then pull apart | Explodes the model |
-| Make a fist, or lower your hand | Nothing. Use it to rest or start again from a comfortable spot |
+| Point with your index finger | Lights up the part or button under your fingertip |
+| Pinch and let go | Clicks it. Twice on a part zooms to it |
+| Hold a pinch and move | Turns the model, or moves it, or bends a joint, whichever tool is chosen at the bottom |
+| Make a fist and move | Moves the model |
+| Pinch with both hands and pull apart | Zooms in. Push together to zoom out |
+| Fling two open hands apart | Explodes the model. Bring them together to rebuild it. Move slowly to stop anywhere between |
 
-Rest your elbow on the desk. Small movements cover the whole screen, and the sensitivity slider under the camera picture changes how small.
+The same list stays on screen while you use your hands, and lights up what you are doing. Your hands are drawn over the model, with a ring on the exact spot you point at. The speed slider under the camera picture sets how far the model turns and moves.
 
 ## With a mouse
 
 Drag turns, right-drag moves, the wheel zooms, a click selects and a double click zooms to a part.
 
-Keys: `T` turn, `M` move, `G` pose, `D` measure, `E` explode, `F` zoom to the selection, `R` reset, `P` parts, `J` joints, `/` find a part, `I` isolate, `H` hide, `C` collision shapes, `1` to `7` views, `\` hide the controls, `Esc` step back.
+Keys: `T` turn, `M` move, `G` pose, `D` measure, `E` explode, `V` next style, `F` zoom to the selection, `R` reset, `P` parts, `J` joints, `/` find a part, `I` isolate, `H` hide, `C` collision shapes, `1` to `7` views, `\` hide the controls, `Esc` step back.
+
+**View** at the bottom changes the style: standard, realistic, edges, wireframe or X-ray.
 
 ## What it opens
 

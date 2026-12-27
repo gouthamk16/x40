@@ -1,8 +1,8 @@
 import { viewer } from "../../app/actions";
 import * as state from "../../app/state";
 import { ModelPointer } from "../model-pointer";
-import { finishStep } from "./lesson";
 import { Gestures, type Cursor, type GestureEvent, type HandFrame } from "./gestures";
+import { follow, learned } from "./guide";
 import { isSlider, letGo, press, scrollerOf, slide, targetAt, type PageTarget } from "./page-target";
 import { HandTracker, type Reading } from "./tracker";
 
@@ -18,15 +18,16 @@ const PROBLEMS: Record<string, string> = {
   NotReadableError: "Another app is using the camera. Close it and try again.",
 };
 
-export interface ShownCursor { id: number; x: number; y: number; closing: number; pinched: boolean; onControl: boolean }
+/** A cursor in pixels. */
+export interface ShownCursor extends Omit<Cursor, "at"> { x: number; y: number; onControl: boolean }
 /** Read by the cursor layer on every frame. Kept out of signals, which would redraw the page 60 times a second. */
-export const shown: { cursors: ShownCursor[]; hold: number; hands: Gestures["hands"] } = { cursors: [], hold: 0, hands: [] };
+export const shown: { cursors: ShownCursor[]; hands: Gestures["hands"] } = { cursors: [], hands: [] };
 
 /** Connects the camera to the model and the page. */
 class HandControl {
   private gestures = new Gestures();
   private tracker: HandTracker | null = null;
-  private pointer = new ModelPointer();
+  private pointer = new ModelPointer("hands");
   private grabbed: PageTarget | null = null;
   private lastSeen = 0;
   private mouseMoved = -Infinity;
@@ -41,11 +42,9 @@ class HandControl {
     this.tracker ??= new HandTracker(video, r => this.read(r), e => this.stopped(e));
     try {
       await this.tracker.start(done => { state.hands.value = { kind: "starting", done }; });
-      this.gestures.reach.sensitivity = state.sensitivity.value;
       this.lastSeen = performance.now();
       state.hands.value = { kind: "on" };
       sessionStorage.removeItem(RESUME);
-      if (state.stored("taught", "") !== "yes" && state.phase.value.kind === "ready") state.lesson.value = 0;
     } catch (error) { this.stop(); this.complain(error); }
   }
   /** Some hosts refuse the camera once, ask the person, and reload the page. This carries on from there, once. */
@@ -60,8 +59,8 @@ class HandControl {
     this.release();
     this.unmark();
     this.pointer.leave();
-    Object.assign(shown, { cursors: [], hold: 0, hands: [] });
-    state.hands.value = { kind: "off" }; state.handMode.value = "idle"; state.handHint.value = null; state.lesson.value = null;
+    Object.assign(shown, { cursors: [], hands: [] });
+    state.hands.value = { kind: "off" }; state.handMode.value = "idle"; state.handHint.value = null; follow("idle");
   }
   private stopped(error: Error): void { this.stop(); this.complain(error); }
   private complain(error: unknown): void {
@@ -69,18 +68,22 @@ class HandControl {
     const name = error instanceof Error ? error.name : "";
     state.notice.value = { bad: true, text: PROBLEMS[name] ?? `Hand tracking stopped: ${error instanceof Error ? error.message : error}. The mouse still works.` };
   }
-  setSensitivity(value: number): void { state.sensitivity.value = value; this.gestures.reach.sensitivity = value; state.store("sensitivity", String(value)); }
+  setSpeed(value: number): void { state.handSpeed.value = value; state.store("hand-speed", String(value)); }
 
   private read({ hands, time }: Reading): void {
     const { video } = this.tracker!;
+    this.gestures.exploded = state.exploded.value;
+    this.gestures.canExplode = state.severalParts.value;
     const frame = this.gestures.update(hands, time, innerWidth / innerHeight, video.videoWidth / video.videoHeight || 4 / 3);
     if (hands.length) this.lastSeen = time;
     for (const event of frame.events) this.act(event, time);
-    if (frame.mode === "point") this.point(frame.cursors[0]!);
+    const pointing = frame.mode === "point" ? frame.cursors.find(c => c.active) : undefined;
+    if (pointing) this.point(pointing, time);
     else { this.unmark(); if (frame.mode === "idle") this.pointer.leave(); }
     state.handMode.value = frame.mode;
+    follow(frame.mode);
     state.handHint.value = this.hint(frame, time);
-    Object.assign(shown, { cursors: frame.cursors.map(c => this.place(c, frame)), hold: frame.hold, hands: this.gestures.hands });
+    Object.assign(shown, { cursors: frame.cursors.map(c => this.place(c, frame)), hands: this.gestures.hands });
   }
 
   private act(event: GestureEvent, time: number): void {
@@ -91,12 +94,21 @@ class HandControl {
       case "cancel": return this.release();
       case "zoom": {
         const [x, y] = px(event.at);
+        viewer.rig.held = "hands";
         viewer.rig.zoom(event.factor, x, y);
         viewer.rig.pan(event.dx * innerHeight, event.dy * innerHeight);
-        finishStep("zoom", Math.abs(Math.log(event.factor)));
-        return;
+        return learned("zoom");
       }
-      case "explode": state.exploded.value = Math.min(1, Math.max(0, state.exploded.value + event.by));
+      case "move":
+        viewer.rig.held = "hands";
+        viewer.rig.pan(event.dx * innerHeight * state.handSpeed.value, event.dy * innerHeight * state.handSpeed.value);
+        return learned("move");
+      case "explode":
+        state.exploded.value = Math.min(1, Math.max(0, state.exploded.value + event.by));
+        return learned("explode");
+      case "burst":
+        state.exploded.value = event.to;
+        return learned("explode");
     }
   }
   private down(x: number, y: number): void {
@@ -105,12 +117,13 @@ class HandControl {
   }
   private drag(x: number, y: number, dx: number, dy: number): void {
     const element = this.grabbed?.element;
-    if (!element) { this.pointer.drag(x, y, dx, dy); finishStep("turn", Math.hypot(dx, dy) / innerHeight); return; }
+    if (!element) { this.pointer.drag(x, y, dx * state.handSpeed.value, dy * state.handSpeed.value); return learned("drag"); }
     if (isSlider(element)) slide(element, dx); else scrollerOf(element)?.scrollBy(0, -dy);
   }
   private up(tap: boolean, vx: number, vy: number, time: number): void {
+    if (tap) learned("pick");
     if (this.grabbed) { if (tap) press(this.grabbed); this.release(); }
-    else if (tap) { this.pointer.click(time); if (state.selected.value) finishStep("pick", 1); }
+    else if (tap) this.pointer.click(time);
     else this.pointer.release(vx, vy);
   }
   private release(): void {
@@ -122,16 +135,17 @@ class HandControl {
   private unmark(except?: Element): void {
     document.querySelectorAll("[data-pointed]").forEach(e => { if (e !== except) e.removeAttribute("data-pointed"); });
   }
-  private point(cursor: Cursor): void {
+  private point(cursor: Cursor, time: number): void {
+    learned("point");
     if (performance.now() - this.mouseMoved < MOUSE_WINS) return;
     const [x, y] = px(cursor.at), target = targetAt(x, y);
     this.unmark(target?.element);
     target?.element.setAttribute("data-pointed", "");
-    if (target) this.pointer.leave(); else this.pointer.hover(x, y, true);
+    if (target) this.pointer.leave(); else this.pointer.hover(x, y, true, time);
   }
   private place(cursor: Cursor, frame: HandFrame): ShownCursor {
-    const [x, y] = px(cursor.at), target = frame.mode === "point" ? targetAt(x, y) : null;
-    return { id: cursor.id, x: target?.at.x ?? x, y: target?.at.y ?? y, closing: cursor.closing, pinched: cursor.pinched, onControl: !!target };
+    const { at, ...rest } = cursor, [x, y] = px(at);
+    return { ...rest, x, y, onControl: frame.mode === "point" && cursor.active && !!targetAt(x, y) };
   }
 
   private hint(frame: HandFrame, time: number): string | null {

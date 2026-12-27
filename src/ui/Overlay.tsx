@@ -1,10 +1,7 @@
 import { viewer } from "../app/actions";
 import * as state from "../app/state";
-import { shown } from "../input/hands/control";
 import { length } from "./format";
 
-const CATCH_UP = 38;     // per second: fills in between camera frames without visible lag
-const RING = 2 * Math.PI * 20;
 
 export function Overlay() {
   const points = state.measured.value;
@@ -17,8 +14,7 @@ export function Overlay() {
       <div id="part-label" class="tag" hidden={!pointed}>{pointed}</div>
     </div>
     <div class="overlay">
-      {[0, 1].map(i => <div key={i} class="cursor" id={`cursor-${i}`} hidden><i /></div>)}
-      <div id="hold" hidden><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" /><circle cx="24" cy="24" r="20" class="fill" stroke-dasharray={RING} /></svg><span>Hold to explode</span></div>
+      {[0, 1].map(i => <canvas key={i} id={`hand-${i}`} hidden />)}
     </div>
     </div>
   );
@@ -40,25 +36,4 @@ export function placeLabels(): void {
   for (const [k, v] of Object.entries({ x1: a.x, y1: a.y, x2: b!.x, y2: b!.y })) line!.setAttribute(k, String(v));
   for (const [dot, p] of [[first, a], [second, b!]] as const) { dot!.setAttribute("cx", String(p!.x)); dot!.setAttribute("cy", String(p!.y)); }
   place(at("ruler-label"), (a.x + b!.x) / 2 + 12, (a.y + b!.y) / 2 - 14);
-}
-
-const eased = [{ x: 0, y: 0, id: -1 }, { x: 0, y: 0, id: -1 }];
-/** Moves the hand cursors. Runs on every screen refresh, more often than the camera delivers. */
-export function placeCursors(dt: number): void {
-  const k = 1 - Math.exp(-CATCH_UP * dt);
-  eased.forEach((e, i) => {
-    const cursor = shown.cursors[i], element = at(`cursor-${i}`);
-    if (!element) return;
-    element.hidden = !cursor;
-    if (!cursor) { e.id = -1; return; }
-    if (e.id !== cursor.id) Object.assign(e, { x: cursor.x, y: cursor.y, id: cursor.id });
-    e.x += (cursor.x - e.x) * k; e.y += (cursor.y - e.y) * k;
-    place(element, e.x, e.y);
-    element.style.setProperty("--closing", cursor.closing.toFixed(2));
-    element.dataset.state = cursor.pinched ? "pinched" : cursor.onControl ? "control" : "";
-  });
-  const hold = at("hold"), showing = shown.hold > 0.25 && shown.hold < 1;
-  if (!hold) return;
-  hold.hidden = !showing;
-  if (showing) (hold.querySelector(".fill") as SVGElement).style.strokeDashoffset = String(RING * (1 - shown.hold));
 }

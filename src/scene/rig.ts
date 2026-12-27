@@ -1,7 +1,9 @@
 import { type Box3, MathUtils, PerspectiveCamera, Vector2, Vector3 } from "three";
 
 const FOV = 32;
-const FOLLOW = 34;          // per second: how fast the view catches up while it is being dragged
+/** Per second: how fast the view catches up while it is being dragged. A camera sees hands 30 times a
+ *  second at most, so their steps need more smoothing than a mouse. */
+export const FOLLOW = { mouse: 34, hands: 17 };
 const TRAVEL = 8;           // per second: how fast it glides to a place it was sent to
 const MARGIN = 1.02;        // room left around the box; a model rarely fills its corners
 const MAX_SPIN = 4;         // radians per second after letting go
@@ -25,6 +27,8 @@ export class OrbitRig {
   private now = blank();
   private spin = new Vector2();
   private settle = TRAVEL;
+  /** What is dragging the view. */
+  held: keyof typeof FOLLOW = "mouse";
   private width = 1;
   private height = 1;
   /** Radius of what is being looked at. Limits zoom and sets the clipping range. */
@@ -49,7 +53,7 @@ export class OrbitRig {
     this.applyTurn(yaw, pitch);
   }
   private applyTurn(yaw: number, pitch: number): void {
-    this.settle = FOLLOW;
+    this.settle = FOLLOW[this.held];
     this.want.yaw -= yaw;
     this.want.pitch = clamp(this.want.pitch + pitch, -TOP, TOP);
   }
@@ -60,7 +64,7 @@ export class OrbitRig {
 
   /** Moves the model by this many pixels. */
   pan(dx: number, dy: number): void {
-    this.settle = FOLLOW;
+    this.settle = FOLLOW[this.held];
     const { right, up } = this.axes(this.want), k = this.unitsPerPixel;
     this.want.target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
     const limit = this.reach * 6;
@@ -92,6 +96,7 @@ export class OrbitRig {
   }
   /** Follows something that changed size or place, without losing the user's own zoom. */
   follow(shift: Vector3, scale: number): void {
+    this.settle = TRAVEL;
     this.want.target.add(shift);
     this.want.distance *= scale;
   }

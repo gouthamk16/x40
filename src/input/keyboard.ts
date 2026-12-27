@@ -1,6 +1,7 @@
 import { batch } from "@preact/signals";
 import { frame, home, select, setMarks, toggleHidden, toggleIsolated, viewer } from "../app/actions";
 import * as state from "../app/state";
+import { LOOKS } from "../scene/looks";
 import type { ViewName } from "../scene/rig";
 
 const VIEW_KEYS: Record<string, ViewName> = { 1: "front", 2: "right", 3: "back", 4: "left", 5: "top", 6: "bottom", 7: "corner" };
@@ -17,6 +18,7 @@ const KEYS: Record<string, () => void> = {
   t: () => { state.tool.value = "turn"; }, m: () => { state.tool.value = "move"; },
   g: () => { if (state.jointCount.value) state.tool.value = "pose"; }, d: () => { state.tool.value = "measure"; },
   e: () => { state.exploded.value = state.exploded.value > 0.5 ? 0 : 1; },
+  v: () => { state.look.value = LOOKS[(LOOKS.findIndex(l => l.look === state.look.value) + 1) % LOOKS.length]!.look; },
   f: () => frame(), r: home, c: () => setMarks({ collisions: !state.marks.value.collisions }),
   h: onPart(toggleHidden), i: onPart(toggleIsolated),
   ArrowLeft: () => viewer.rig.turn(-NUDGE, 0), ArrowRight: () => viewer.rig.turn(NUDGE, 0),

@@ -5,17 +5,28 @@ import type { Hit } from "../scene/picker";
 const TURN = Math.PI * 1.15;     // radians for a drag across one screen height
 const DOUBLE = 500;              // ms between two clicks on the same thing
 
+const LINGER = 70;               // ms a hand must stay on another part before that one lights up
+
 /** What a pointer does to the model. The mouse and the hands both use this, so they always agree. */
 export class ModelPointer {
   private hit: Hit | null = null;
+  private candidate = { link: null as string | null, since: 0 };
   private posing = false;
   private lastClick = { time: -Infinity, link: null as string | null };
 
-  hover(x: number, y: number, loose: boolean): void { state.hovered.value = viewer.pick(x, y, loose)?.link ?? null; }
+  constructor(private kind: "mouse" | "hands") {}
+
+  /** `loose` finds parts near the pointer too, for touch and hands. */
+  hover(x: number, y: number, loose: boolean, time = 0): void {
+    const link = viewer.pick(x, y, loose)?.link ?? null;
+    if (link !== this.candidate.link) this.candidate = { link, since: time };
+    if (this.kind === "mouse" || time - this.candidate.since >= LINGER) state.hovered.value = link;
+  }
   leave(): void { state.hovered.value = null; }
 
   down(x: number, y: number, loose: boolean): void {
     viewer.rig.stop();
+    viewer.rig.held = this.kind;
     this.hit = viewer.pick(x, y, loose);
     state.touching.value = true;
   }

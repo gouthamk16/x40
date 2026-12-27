@@ -1,32 +1,25 @@
-import type { Spot } from "./hand";
-
-const PULL = 30;          // px: a pointer this close to a control sticks to it
+const PULL = 16;          // px: a pointer this close to a control counts as on it
 const CONTROLS = "button, input[type=range], a[href], [role=treeitem], label[data-hand]";
 
 /** What a hand is pointing at on the page, or null when it is over the 3D view. */
-export interface PageTarget {
-  element: HTMLElement;
-  /** Where the pointer should rest, in pixels. */
-  at: Spot;
-}
+export interface PageTarget { element: HTMLElement }
 
 export function targetAt(x: number, y: number): PageTarget | null {
   const top = document.elementFromPoint(x, y);
   const direct = top?.closest<HTMLElement>(CONTROLS);
-  if (direct && !isOff(direct)) return { element: direct, at: { x, y } };
+  if (direct && !isOff(direct)) return { element: direct };
   let best: PageTarget | null = null, nearest = PULL;
   for (const element of document.querySelectorAll<HTMLElement>("[data-hand]")) {
     if (isOff(element)) continue;
     const r = element.getBoundingClientRect();
     if (!r.width || getComputedStyle(element).visibility === "hidden") continue;
-    const at = { x: Math.min(r.right - 4, Math.max(r.left + 4, x)), y: Math.min(r.bottom - 4, Math.max(r.top + 4, y)) };
-    const away = Math.hypot(at.x - x, at.y - y);
-    if (away < nearest) { nearest = away; best = { element, at }; }
+    const away = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+    if (away < nearest) { nearest = away; best = { element }; }
   }
   if (best) return best;
   // A panel's own background still blocks the model behind it.
   const surface = top?.closest<HTMLElement>("[data-surface]");
-  return surface ? { element: surface, at: { x, y } } : null;
+  return surface ? { element: surface } : null;
 }
 const isOff = (e: HTMLElement) => (e as HTMLButtonElement).disabled === true || e.closest("[inert], [hidden]") !== null;
 

@@ -1,8 +1,11 @@
-import { Mesh, MeshBasicMaterial, Plane, Vector3, type Material } from "three";
+import { Plane, Vector3 } from "three";
 import type { MeshLibrary } from "../formats/meshes";
 import type { RobotModel } from "../formats/model";
+import { Burst } from "./burst";
+import { Looks, type Look } from "./looks";
 import { asCollision, centreOfMass, FrameMarks, JointMark, MassMarks, Tint } from "./marks";
 import { Outline } from "./outline";
+import { Photo } from "./photo";
 import { Picker, type Hit } from "./picker";
 import { JointDrag } from "./posing";
 import { OrbitRig, type ViewName } from "./rig";
@@ -16,7 +19,6 @@ export interface Marks { grid: boolean; frames: boolean; mass: boolean; collisio
 export interface Colors { accent: string; hover: string; dark: boolean }
 
 const SLOW_FRAME = 1 / 38;     // seconds: below this rate the picture gets coarser while moving
-const EXPLODE_SETTLE = 11;     // per second
 
 /** Everything the interface can ask of the 3D view. Mouse, keyboard and hands all go through here. */
 export class Viewer {
@@ -33,14 +35,15 @@ export class Viewer {
   private readonly jointMark = new JointMark();
   private readonly frameMarks = new FrameMarks();
   private readonly massMarks = new MassMarks();
-  private readonly ghost = new MeshBasicMaterial({ color: "#8b9099", transparent: true, opacity: 0.07, depthWrite: false });
-  private readonly solid = new Map<Mesh, Material | Material[]>();
+  private readonly looks = new Looks(this.planes);
+  private photo: Photo | null = null;
   private hidden = new Set<string>();
   private isolated: Set<string> | null = null;
   private marks: Marks = { grid: true, frames: false, mass: false, collisions: false };
   private hovered: string | null = null;
   private selected: string | null = null;
-  private exploded = { now: 0, want: 0 };
+  private readonly burst = new Burst();
+  private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
   private drag: JointDrag | null = null;
   private size = { width: 1, height: 1 };
   private ratio = 1;
@@ -53,7 +56,6 @@ export class Viewer {
     this.picker = new Picker(this.rig.camera, this.planes);
     this.outline.clip(this.planes);
     this.tint.clip(this.planes);
-    this.ghost.clippingPlanes = this.planes;
   }
 
   // --- model ---
@@ -69,14 +71,14 @@ export class Viewer {
     this.rig.frame(robot.box(), true);
     this.rig.place();
     this.setMarks(this.marks);
-    this.changed();
+    this.dress();
   }
   clear(): void {
     this.hover(null); this.select(null); this.setCut(null);
     this.frameMarks.show(null, 0);
     this.massMarks.group.clear();
-    this.solid.clear(); this.hidden.clear(); this.isolated = null;
-    this.exploded = { now: 0, want: 0 };
+    this.looks.clear(); this.hidden.clear(); this.isolated = null;
+    this.burst.reset();
     this.robot?.dispose();
     this.robot = null;
   }
@@ -127,14 +129,18 @@ export class Viewer {
   }
   setVisibility(hidden: Set<string>, isolated: Set<string> | null): void {
     this.hidden = hidden; this.isolated = isolated;
+    this.dress();
+  }
+  setLook(look: Look): void {
+    this.looks.use(look);
+    if (look === "realistic") this.photo ??= new Photo(this.stage.renderer, this.stage.scene, this.rig.camera);
+    this.stage.setLook(look === "realistic");
+    this.dress();
+  }
+  private dress(): void {
     for (const [name, node] of this.robot?.nodes ?? []) {
-      const ghostly = isolated !== null && !isolated.has(name);
-      node.visuals.forEach(v => { v.visible = !hidden.has(name); });
-      for (const mesh of node.meshes) {
-        if (!this.solid.has(mesh)) this.solid.set(mesh, mesh.material);
-        mesh.material = ghostly ? this.ghost : this.solid.get(mesh)!;
-        mesh.castShadow = !ghostly;
-      }
+      node.visuals.forEach(v => { v.visible = !this.hidden.has(name); });
+      node.meshes.forEach(mesh => this.looks.dress(mesh, this.isolated !== null && !this.isolated.has(name)));
     }
     this.changed();
   }
@@ -154,13 +160,11 @@ export class Viewer {
   }
   endPosing(): void { this.drag = null; }
 
-  explode(amount: number): void { this.exploded.want = Math.min(1, Math.max(0, amount)); }
+  explode(amount: number): void { this.burst.to(Math.min(1, Math.max(0, amount)), this.calm.matches); }
   private advanceExplode(dt: number): void {
-    const { now, want } = this.exploded;
-    if (now === want || !this.robot) return;
+    if (!this.robot || !this.burst.advance(dt)) return;
     const before = this.robot.bounds();
-    this.exploded.now = Math.abs(want - now) < 1e-3 ? want : now + (want - now) * (1 - Math.exp(-EXPLODE_SETTLE * dt));
-    this.robot.explode(this.exploded.now);
+    this.robot.explode(this.burst.now);
     const after = this.robot.bounds();
     // The camera backs off as the model grows, so opening it out never pushes parts off the screen.
     if (before.radius > 0 && !this.rig.isClose) this.rig.follow(after.center.clone().sub(before.center), after.radius / before.radius);
@@ -190,7 +194,7 @@ export class Viewer {
   setColors({ accent, hover, dark }: Colors): void {
     this.outline.colors(accent, hover); this.tint.color(accent);
     this.jointMark.color(accent); this.massMarks.color(accent);
-    this.stage.setTheme(dark);
+    this.stage.setTheme(dark); this.looks.setTheme(dark);
     this.dirty = true;
   }
 
@@ -233,7 +237,8 @@ export class Viewer {
     return true;
   }
   private render(): void {
-    this.stage.renderer.render(this.stage.scene, this.rig.camera);
+    if (this.photo && this.looks.look === "realistic") this.photo.draw(this.rig.reach);
+    else this.stage.renderer.render(this.stage.scene, this.rig.camera);
     this.outline.draw(this.stage.renderer, this.stage.scene, this.rig.camera);
   }
   /** Heavy models get fewer pixels while they move, and full sharpness once they stop. */
