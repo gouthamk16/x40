@@ -1,0 +1,58 @@
+.overlay { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+.overlay.labels { z-index: 1; }
+.overlay > * { position: absolute; left: 0; top: 0; }
+.tag { padding: 3px 10px; font-weight: 500; color: var(--panel); background: var(--ink); border-radius: 6px; white-space: nowrap; }
+#ruler { width: 100%; height: 100%; }
+#ruler line { stroke: var(--accent); stroke-width: 2.5; }
+#ruler circle { fill: var(--panel); stroke: var(--accent); stroke-width: 2.5; }
+
+/* The ring closes as the fingers do, and fills when they meet. */
+.cursor { --size: calc(44px - 22px * var(--closing, 0)); z-index: 1; }
+.cursor i { position: absolute; width: var(--size); height: var(--size); translate: -50% -50%; border-radius: 50%; border: 3px solid var(--accent); box-shadow: 0 0 0 1.5px rgb(0 0 0 / .35), inset 0 0 0 1.5px rgb(0 0 0 / .25); }
+.cursor i::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--accent); }
+.cursor[data-state=pinched] i { background: var(--accent); }
+.cursor[data-state=control] i { background: rgb(255 90 31 / .25); }
+#hold { left: 50%; top: 50%; translate: -50% -50%; display: grid; justify-items: center; gap: 10px; }
+#hold span { padding: 4px 12px; font-weight: 500; color: var(--panel); background: var(--ink); border-radius: 6px; }
+#hold svg { width: 76px; rotate: -90deg; fill: none; stroke: color-mix(in srgb, var(--ink), transparent 75%); stroke-width: 5; }
+#hold .fill { stroke: var(--accent); }
+
+.camera { flex: none; margin-top: auto; width: 208px; display: grid; gap: 8px; padding: 8px 8px 10px; background: var(--panel); border-radius: var(--radius); box-shadow: var(--shade); font-size: 14px; }
+.camera.small { width: auto; max-width: 260px; padding: 6px; }
+.camera .picture { position: relative; overflow: hidden; border-radius: 6px; aspect-ratio: 4 / 3; background: #000; transform: scaleX(-1); }
+.camera video, .camera canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.camera p { padding: 0 4px; line-height: 1.35; }
+.camera label { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+.camera label span { flex: none; }
+.camera .actions button { flex: 1; min-height: 34px; padding: 0 6px; font-size: 14px; }
+
+.lesson { position: absolute; z-index: 3; left: 50%; top: 12px; translate: -50% 0; display: flex; align-items: center; gap: 18px; width: max-content; max-width: calc(100vw - 24px); padding: 14px 18px; background: var(--panel); border-radius: 16px; box-shadow: var(--shade); }
+.lesson h2 { font-size: 20px; }
+.lesson .actions { flex-direction: column; align-items: stretch; text-align: center; font-size: 14px; color: var(--soft); flex-wrap: nowrap; }
+.lesson .actions button { min-height: 34px; }
+.figure { display: flex; flex: none; width: 116px; justify-content: center; color: var(--ink); }
+.hand { width: 62px; height: 62px; overflow: visible; }
+.tap .hand { animation: tap 1.5s infinite; }
+.drag .hand { animation: drag 2.2s ease-in-out infinite; }
+.two .hand { width: 50px; height: 50px; animation: apart 2.2s ease-in-out infinite; }
+.two .hand:first-child { --way: -1; }
+@keyframes tap { 0%, 60%, 100% { scale: 1; } 25% { scale: .86; } }
+@keyframes drag { 0%, 100% { translate: -20px 0; } 50% { translate: 20px 0; } }
+@keyframes apart { 0%, 100% { translate: 0 0; } 50% { translate: calc(var(--way, 1) * 10px) 0; } }
+
+/* People stand further back when they use their hands, and hands are less exact than a mouse. */
+[data-hands=true] { --control: 56px; --text: 17px; font-size: 17px; }
+[data-hands=true] .dock { padding: 8px; }
+[data-hands=true] .dock button { min-height: 56px; padding: 0 18px; }
+[data-hands=true] .group button { min-height: 48px; }
+[data-hands=true] .explode input { width: clamp(140px, 18vw, 280px); height: 52px; }
+[data-hands=true] input[type=range]::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -12px; }
+[data-hands=true] input[type=range]::-moz-range-thumb { width: 28px; height: 28px; }
+[data-hands=true] .joint input { height: 40px; }
+[data-hands=true] .row button { min-height: 44px; }
+[data-hands=true] .right, [data-hands=true] .side { top: 80px; bottom: 98px; }
+[data-hands=true] .camera { font-size: 14px; }
+[data-hands=true] .camera button { min-height: 40px; }
+@media (max-width: 1240px) { [data-hands=true] .dock span:not(.explode span) { display: none; } }
+@media (max-width: 1000px) { .camera { width: 150px; } .camera label, .camera .actions { display: none; } }
+@media (max-width: 1360px) { .lesson { top: 80px; } }

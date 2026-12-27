@@ -1,0 +1,5 @@
+[
+  { "id": "starscream", "name": "Starscream drone", "about": "120 parts, made to be taken apart", "entry": "Starscream.glb" },
+  { "id": "xarm7", "name": "xArm 7 robot arm", "about": "7 joints and saved poses", "entry": "xarm_description/urdf/xarm7.urdf" },
+  { "id": "go2", "name": "Unitree Go2 robot dog", "about": "12 joints and collision shapes", "entry": "go2_description/urdf/go2.urdf" }
+]
